@@ -13,10 +13,11 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - run: npm run typecheck
       - run: npm run dist:win:all
       - uses: actions/upload-artifact@v6
         with:
-          name: windows-release
+          name: OnClick-windows
           path: dist/*.exe
 
   macos:
@@ -28,8 +29,9 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - run: npm run typecheck
       - run: npm run dist:mac
       - uses: actions/upload-artifact@v6
         with:
-          name: macos-release
+          name: OnClick-macos
           path: dist/*.dmg
