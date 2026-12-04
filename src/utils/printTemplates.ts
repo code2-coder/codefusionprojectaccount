@@ -121,7 +121,7 @@ export interface PrintableInvoiceSnapshot {
 
 /**
  * Render a saved retail invoice or cash bill using its persisted business and customer details.
- * Preserves aspect ratio of uploaded Code Fusion Projects / Business logo.
+ * Preserves aspect ratio of uploaded OnClick / Business logo.
  */
 export function buildSaleInvoiceHtml(params: {
   sale: PrintableSaleData;

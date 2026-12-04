@@ -549,7 +549,7 @@ describe('End-to-End Business Transactions & Accounting Integrity', () => {
       state: 'Maharashtra',
       gstPriceMode: 'exclusive',
       bankName: 'Test Bank',
-      bankAccountName: 'Code Fusion Projects',
+      bankAccountName: 'OnClick',
       bankAccountNumber: '1234567890',
       bankIfscCode: 'SBIN0001234',
       bankBranch: 'Pune Main Branch',

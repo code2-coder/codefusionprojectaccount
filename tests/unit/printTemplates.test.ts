@@ -100,7 +100,7 @@ describe('Cash bill print template', () => {
     const bankBusiness: BusinessProfile = {
       ...business,
       bankName: 'State Bank of India',
-      bankAccountName: 'Code Fusion Projects',
+      bankAccountName: 'OnClick',
       bankAccountNumber: 'XXXX XXXX 1234',
       bankIfscCode: 'SBIN0001234',
       bankBranch: 'Pune Main Branch',
@@ -137,7 +137,7 @@ describe('Cash bill print template', () => {
       business: bankBusiness,
       logoDataUri: '',
     });
-    expect(savedInvoiceHtml).toContain('Account Holder:</strong> <span>Code Fusion Projects');
+    expect(savedInvoiceHtml).toContain('Account Holder:</strong> <span>OnClick');
     expect(savedInvoiceHtml).toContain('Bank Name:</strong> <span>State Bank of India');
     expect(savedInvoiceHtml).toContain('Account Number:</strong> <span>XXXX XXXX 1234');
     expect(savedInvoiceHtml).toContain('IFSC Code:</strong> <span>SBIN0001234');

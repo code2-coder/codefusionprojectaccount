@@ -9,6 +9,7 @@ const node_path_1 = __importDefault(require("node:path"));
 const appContext_1 = require("./appContext");
 const printService_1 = require("./printService");
 const registerHandlers_1 = require("../ipc/registerHandlers");
+electron_1.app.setName('OnClick');
 let mainWindow = null;
 let splashWindow = null;
 let appContext = null;
@@ -20,8 +21,8 @@ function resolveAppRoot() {
     return electron_1.app.getAppPath();
 }
 function resolveIconPath(appRoot) {
-    const ico = node_path_1.default.join(appRoot, 'assets', 'icons', 'icon.ico');
-    const png = node_path_1.default.join(appRoot, 'assets', 'icons', 'icon.png');
+    const ico = node_path_1.default.join(appRoot, 'assets', 'icons', 'onClick-billing-app.ico');
+    const png = node_path_1.default.join(appRoot, 'assets', 'icons', 'onClick-billing-app.png');
     if (process.platform === 'win32' && node_fs_1.default.existsSync(ico))
         return ico;
     if (node_fs_1.default.existsSync(png))
@@ -62,8 +63,8 @@ function createSplashWindow(appRoot) {
       </style>
     </head>
     <body>
-      ${logoUri ? `<img src="${logoUri}" alt="Code Fusion Projects" />` : ''}
-      <h1>CODE FUSION PROJECTS</h1>
+      ${logoUri ? `<img src="${logoUri}" alt="OnClick" />` : ''}
+      <h1>ONCLICK</h1>
       <p>Initializing offline database &amp; data safety checks...</p>
     </body>
   </html>`;
@@ -79,7 +80,7 @@ function createMainWindow(appRoot, isDev) {
         minHeight: 700,
         show: false,
         backgroundColor: '#FFFFFF',
-        title: 'Code Fusion Projects — Billing & Business Management',
+        title: 'OnClick — Billing & Business Management',
         icon: iconPath || undefined,
         autoHideMenuBar: true,
         webPreferences: {
@@ -173,7 +174,11 @@ else {
             splashWindow = createSplashWindow(appRoot);
         }
         try {
-            const userDataOverride = process.env.CFP_USER_DATA_DIR || electron_1.app.getPath('userData');
+            const preferredUserDataDir = electron_1.app.getPath('userData');
+            const legacyUserDataDir = node_path_1.default.join(electron_1.app.getPath('appData'), 'code-fusion-projects');
+            const legacyDatabaseExists = node_fs_1.default.existsSync(node_path_1.default.join(legacyUserDataDir, 'data', 'code-fusion-projects.sqlite'));
+            const userDataOverride = process.env.CFP_USER_DATA_DIR
+                || (legacyDatabaseExists ? legacyUserDataDir : preferredUserDataDir);
             appContext = new appContext_1.AppContext({
                 userDataDir: userDataOverride,
                 appRootDir: appRoot,
@@ -200,7 +205,7 @@ else {
                 splashWindow.close();
                 splashWindow = null;
             }
-            electron_1.dialog.showErrorBox('Code Fusion Projects — Startup Error', err instanceof Error ? err.message : 'Unable to start database.');
+            electron_1.dialog.showErrorBox('OnClick — Startup Error', err instanceof Error ? err.message : 'Unable to start database.');
             electron_1.app.quit();
         }
     });

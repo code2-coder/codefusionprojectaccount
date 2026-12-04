@@ -35,7 +35,7 @@ export async function exportRowsToSpreadsheet(params: {
     }
 
     const workbook = new ExcelJS.Workbook();
-    workbook.creator = 'Code Fusion Projects';
+    workbook.creator = 'OnClick';
     workbook.created = new Date();
     const sheet = workbook.addWorksheet(params.sheetName.slice(0, 31) || 'Data');
     sheet.columns = params.columns.map((c) => ({

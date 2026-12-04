@@ -105,7 +105,7 @@ function RootRouter() {
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#FFFFFF] text-sm text-[#6B7280]">
-        Loading Code Fusion Projects...
+        Loading OnClick...
       </div>
     );
   }

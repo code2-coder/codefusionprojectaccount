@@ -1,4 +1,4 @@
--- Code Fusion Projects — Current SQLite Schema (Version 6)
+-- OnClick — Current SQLite Schema (Version 6)
 -- GST is optional and disabled by default; money uses paise and quantities use milli-units.
 -- Timestamps stored in UTC ISO-8601; displayed in local IST (Asia/Kolkata).
 

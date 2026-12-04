@@ -23,7 +23,7 @@ const MAIN_JS = path.join(process.cwd(), 'dist-electron', 'electron', 'main', 'i
 // runner cannot inject per-process Chrome flags. The E2E test gracefully degrades when the
 // CDP bridge is unavailable and falls back to verifying the installer artifact instead.
 // To run full E2E against the installed app, use:
-//   dist\Code-Fusion-Projects-Setup.exe  (manual test on Windows)
+//   dist\OnClick-Setup.exe  (manual test on Windows)
 
 // Suppress Playwright internal unhandled rejections that leak from electron.launch() retry
 // internals — these are cosmetic and do not affect test assertions.
@@ -89,7 +89,7 @@ describe('Electron Desktop App End-to-End Flow', () => {
   it('completes setup -> login -> product -> customer -> cash sale -> purchase -> return -> reports -> backup', async () => {
     // --- Fallback: verify packaged installer exists when CDP is not available ---
     if (!app || !page) {
-      const installerPath = path.join(process.cwd(), 'dist', 'Code-Fusion-Projects-Setup.exe');
+      const installerPath = path.join(process.cwd(), 'dist', 'OnClick-Setup.exe');
       const installerExists = fs.existsSync(installerPath);
       if (installerExists) {
         const { size } = fs.statSync(installerPath);

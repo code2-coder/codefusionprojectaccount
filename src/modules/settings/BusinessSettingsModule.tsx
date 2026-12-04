@@ -65,7 +65,7 @@ export function BusinessSettingsModule() {
     <div className="flex flex-col gap-4">
       <PageHeader
         title="Business & Application Settings"
-        subtitle={`Code Fusion Projects v${appVersion} • Multi-business & branch isolated architecture`}
+        subtitle={`OnClick v${appVersion} • Multi-business & branch isolated architecture`}
         actions={
           <>
             <Button variant="secondary" size="sm" onClick={() => setNewBranchOpen(true)}>

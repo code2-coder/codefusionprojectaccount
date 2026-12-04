@@ -5,6 +5,8 @@ import { AppContext } from './appContext';
 import { resolveLogoDataUri } from './printService';
 import { registerAllIpcHandlers } from '../ipc/registerHandlers';
 
+app.setName('OnClick');
+
 let mainWindow: BrowserWindow | null = null;
 let splashWindow: BrowserWindow | null = null;
 let appContext: AppContext | null = null;
@@ -17,8 +19,8 @@ function resolveAppRoot(): string {
 }
 
 function resolveIconPath(appRoot: string): string {
-  const ico = path.join(appRoot, 'assets', 'icons', 'icon.ico');
-  const png = path.join(appRoot, 'assets', 'icons', 'icon.png');
+  const ico = path.join(appRoot, 'assets', 'icons', 'onClick-billing-app.ico');
+  const png = path.join(appRoot, 'assets', 'icons', 'onClick-billing-app.png');
   if (process.platform === 'win32' && fs.existsSync(ico)) return ico;
   if (fs.existsSync(png)) return png;
   return '';
@@ -59,8 +61,8 @@ function createSplashWindow(appRoot: string): BrowserWindow {
       </style>
     </head>
     <body>
-      ${logoUri ? `<img src="${logoUri}" alt="Code Fusion Projects" />` : ''}
-      <h1>CODE FUSION PROJECTS</h1>
+      ${logoUri ? `<img src="${logoUri}" alt="OnClick" />` : ''}
+      <h1>ONCLICK</h1>
       <p>Initializing offline database &amp; data safety checks...</p>
     </body>
   </html>`;
@@ -78,7 +80,7 @@ function createMainWindow(appRoot: string, isDev: boolean): BrowserWindow {
     minHeight: 700,
     show: false,
     backgroundColor: '#FFFFFF',
-    title: 'Code Fusion Projects — Billing & Business Management',
+    title: 'OnClick — Billing & Business Management',
     icon: iconPath || undefined,
     autoHideMenuBar: true,
     webPreferences: {
@@ -179,7 +181,11 @@ if (!singleInstanceLock) {
     }
 
     try {
-      const userDataOverride = process.env.CFP_USER_DATA_DIR || app.getPath('userData');
+      const preferredUserDataDir = app.getPath('userData');
+      const legacyUserDataDir = path.join(app.getPath('appData'), 'code-fusion-projects');
+      const legacyDatabaseExists = fs.existsSync(path.join(legacyUserDataDir, 'data', 'code-fusion-projects.sqlite'));
+      const userDataOverride = process.env.CFP_USER_DATA_DIR
+        || (legacyDatabaseExists ? legacyUserDataDir : preferredUserDataDir);
       appContext = new AppContext({
         userDataDir: userDataOverride,
         appRootDir: appRoot,
@@ -209,7 +215,7 @@ if (!singleInstanceLock) {
         splashWindow = null;
       }
       dialog.showErrorBox(
-        'Code Fusion Projects — Startup Error',
+        'OnClick — Startup Error',
         err instanceof Error ? err.message : 'Unable to start database.'
       );
       app.quit();

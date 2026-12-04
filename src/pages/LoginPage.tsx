@@ -81,12 +81,12 @@ export function LoginPage() {
             {logoSrc && (
               <img
                 src={logoSrc}
-                alt="Code Fusion Projects"
+                alt="OnClick"
                 className="w-32 h-32 object-contain mb-3"
               />
             )}
             <h1 className="text-lg font-bold text-[#111111] m-0">
-              {activeBusiness?.name || 'Code Fusion Projects'}
+              {activeBusiness?.name || 'OnClick'}
             </h1>
           </div>
 

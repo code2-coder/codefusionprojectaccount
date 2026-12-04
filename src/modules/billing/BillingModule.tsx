@@ -417,7 +417,7 @@ export function BillingModule() {
 
   const filteredProducts = useMemo(() => {
     const q = productQuery.trim().toLowerCase();
-    if (!q) return products.slice(0, 15);
+    if (!q) return [];
     return products
       .filter(
         (p) =>
@@ -1049,19 +1049,69 @@ export function BillingModule() {
         <div className="pos-products-column flex flex-col gap-3">
           <Card className="pos-search-card p-3 flex flex-col gap-3 shadow-sm">
             <div className="pos-search-toolbar">
-              <Field label="Product / barcode (F3)" htmlFor="pos-product-search">
-                <input
-                  ref={productSearchRef}
-                  id="pos-product-search"
-                  type="search"
-                  className={inputClass}
-                  value={productQuery}
-                  onChange={(e) => setProductQuery(e.target.value)}
-                  onKeyDown={handleBarcodeOrSearchEnter}
-                  placeholder="Scan barcode or search name / SKU"
-                  autoFocus
-                />
-              </Field>
+              <div className="pos-product-search">
+                <Field label="Product / barcode (F3)" htmlFor="pos-product-search">
+                  <input
+                    ref={productSearchRef}
+                    id="pos-product-search"
+                    type="search"
+                    className={inputClass}
+                    value={productQuery}
+                    onChange={(e) => setProductQuery(e.target.value)}
+                    onKeyDown={handleBarcodeOrSearchEnter}
+                    placeholder="Scan barcode or search name / SKU"
+                    autoFocus
+                  />
+                </Field>
+                {productQuery.trim() && (
+                  <div className="pos-product-suggestions">
+                    <div className="flex items-center justify-between gap-3 border-b border-[#E5E7EB] px-3 py-2">
+                      <h2 className="m-0 text-xs font-semibold text-[#111111]">Search results</h2>
+                      <span className="text-[11px] text-[#6B7280]">
+                        {filteredProducts.length} {filteredProducts.length === 1 ? 'product' : 'products'}
+                      </span>
+                    </div>
+                    {filteredProducts.length > 0 ? (
+                      <div className="max-h-56 overflow-y-auto">
+                        {filteredProducts.map((p) => (
+                          <button
+                            key={p.id}
+                            type="button"
+                            onClick={() => {
+                              addProductToCart(p);
+                              setProductQuery('');
+                            }}
+                            title={p.currentStockMilli <= 0 ? 'No stock available — completing this sale requires stock to be updated' : undefined}
+                            aria-label={`Add ${p.name}, ${p.sku || 'no SKU'}, ${p.currentStockMilli <= 0 ? 'out of stock' : `${formatQuantity(p.currentStockMilli)} ${p.unitShortName || 'pcs'} available`}, ${formatCurrency(p.sellingPricePaise, currency)}`}
+                            className="flex w-full min-w-0 items-center justify-between gap-3 border-b border-[#E5E7EB] bg-white px-3 py-2 text-left text-xs transition-colors last:border-b-0 hover:bg-[#F8FAFC] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#172033]"
+                          >
+                            <span className="flex min-w-0 items-center gap-2">
+                              <Plus className="h-3.5 w-3.5 shrink-0 text-[#475569]" aria-hidden="true" />
+                              <span className="min-w-0">
+                                <span className="block truncate font-medium text-[#111111]">{p.name}</span>
+                                <span className="mt-0.5 block truncate text-[11px] text-[#6B7280]">
+                                  {p.sku || 'No SKU'} ·{' '}
+                                  <span className={p.currentStockMilli <= 0 ? 'font-semibold text-[#B91C1C]' : ''}>
+                                    {p.currentStockMilli <= 0 ? 'Out of stock' : `${formatQuantity(p.currentStockMilli)} ${p.unitShortName || 'pcs'} available`}
+                                  </span>
+                                </span>
+                              </span>
+                            </span>
+                            <span className="shrink-0 font-semibold tabular-nums text-[#172033]">
+                              {formatCurrency(p.sellingPricePaise, currency)}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    ) : (
+                      <div role="status" className="px-4 py-6 text-center text-xs text-[#64748B]">
+                        <Search className="mx-auto mb-2 h-4 w-4" aria-hidden="true" />
+                        No matching products. Check the name, SKU, or barcode and try again.
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
               <Field label="Bill Title" htmlFor="pos-invoice-title">
                 <select
                   id="pos-invoice-title"
@@ -1101,50 +1151,6 @@ export function BillingModule() {
                 </select>
               </Field>
             </div>
-            {(
-              <div className="border-t border-[#E5E7EB] pt-3">
-                <div className="mb-2 flex items-center justify-between gap-3">
-                  <h2 className="m-0 text-xs font-semibold text-[#111111]">Search results</h2>
-                  <span className="text-[11px] text-[#6B7280]">
-                    {filteredProducts.length} {filteredProducts.length === 1 ? 'product' : 'products'}
-                  </span>
-                </div>
-                <div className="grid max-h-56 grid-cols-1 gap-2 overflow-y-auto pr-1 sm:grid-cols-2 xl:grid-cols-3">
-                  {filteredProducts.map((p) => (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() => {
-                        addProductToCart(p);
-                        setProductQuery('');
-                      }}
-                      title={p.currentStockMilli <= 0 ? 'No stock available — completing this sale requires stock to be updated' : undefined}
-                      aria-label={`Add ${p.name}, ${formatCurrency(p.sellingPricePaise, currency)}${p.currentStockMilli <= 0 ? ', out of stock' : ''}`}
-                      className="flex min-w-0 items-center justify-between gap-2 rounded-md border border-[#E5E7EB] bg-white px-3 py-2.5 text-left text-xs transition-colors hover:border-[#64748B] hover:bg-[#F8FAFC] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#172033]"
-                    >
-                      <span className="flex min-w-0 items-start gap-2">
-                        <Plus className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#475569]" aria-hidden="true" />
-                        <span className="min-w-0">
-                          <span className="block truncate font-medium text-[#111111]">{p.name}</span>
-                          <span className={`mt-1 block text-[11px] ${p.currentStockMilli <= 0 ? 'font-semibold text-[#B91C1C]' : 'text-[#6B7280]'}`}>
-                            {p.currentStockMilli <= 0 ? 'Out of stock' : `${formatQuantity(p.currentStockMilli)} ${p.unitShortName || 'pcs'} available`}
-                          </span>
-                        </span>
-                      </span>
-                      <span className="shrink-0 font-semibold tabular-nums text-[#172033]">
-                        {formatCurrency(p.sellingPricePaise, currency)}
-                      </span>
-                    </button>
-                  ))}
-                  {filteredProducts.length === 0 && (
-                    <div className="col-span-full rounded-md border border-dashed border-[#CBD5E1] px-4 py-6 text-center text-xs text-[#64748B]">
-                      <Search className="mx-auto mb-2 h-4 w-4" aria-hidden="true" />
-                      No matching products. Check the name, SKU, or barcode and try again.
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
           </Card>
 
           {/* Bill Line Items Table */}
@@ -1195,11 +1201,12 @@ export function BillingModule() {
                       <tr key={line.uid} className="pos-line-row">
                         <td>
                           <div className="pos-product-name font-medium text-[#111111]">{line.productName}</div>
-                          <input
+                          <textarea
                             id={`pos-item-description-${line.uid}`}
                             aria-label={`Description for ${line.productName}`}
                             placeholder="Description (optional)"
                             className="pos-description-input mt-1 w-full rounded border border-[#E5E7EB] px-2 py-1 text-xs"
+                            rows={2}
                             value={line.description}
                             onChange={(e) => {
                               const description = e.target.value;

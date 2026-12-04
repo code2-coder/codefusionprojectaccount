@@ -227,6 +227,24 @@ dialog::backdrop {
   min-width: 0;
 }
 
+.pos-product-search {
+  position: relative;
+  z-index: 4;
+  min-width: 0;
+}
+
+.pos-product-suggestions {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(100% + 0.25rem);
+  z-index: 20;
+  overflow: hidden;
+  border: 1px solid #E5E7EB;
+  border-radius: 0.5rem;
+  background: #FFFFFF;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.14);
+}
+
 .pos-cart-card {
   display: flex;
   flex-direction: column;
@@ -263,7 +281,9 @@ dialog::backdrop {
 }
 
 .pos-description-input {
-  min-width: 110px;
+  min-width: 180px;
+  min-height: 3.5rem;
+  resize: vertical;
 }
 
 .pos-cell-input {

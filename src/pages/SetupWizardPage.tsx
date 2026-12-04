@@ -160,13 +160,13 @@ export function SetupWizardPage({ registrationMode = false }: { registrationMode
             {activeLogo && (
               <img
                 src={activeLogo}
-                alt="Code Fusion Projects"
+                alt="OnClick"
                 className="w-14 h-14 object-contain border border-[#E5E7EB] rounded-md p-1 bg-[#FFFFFF]"
               />
             )}
             <div>
               <h1 className="text-xl font-bold text-[#111111] m-0">
-                Code Fusion Projects — {registrationMode ? 'Create Business Account' : 'First-Time Setup'}
+                OnClick — {registrationMode ? 'Create Business Account' : 'First-Time Setup'}
               </h1>
             </div>
           </div>
@@ -220,7 +220,7 @@ export function SetupWizardPage({ registrationMode = false }: { registrationMode
                   )}
                   <div>
                     <div className="text-xs font-semibold text-[#111111]">Business Logo</div>
-                    <div className="text-xs text-[#6B7280]">Uses Code Fusion Projects emblem by default or upload your shop logo.</div>
+                    <div className="text-xs text-[#6B7280]">Uses OnClick emblem by default or upload your shop logo.</div>
                   </div>
                 </div>
                 <Button variant="secondary" size="sm" onClick={handlePickLogo}>

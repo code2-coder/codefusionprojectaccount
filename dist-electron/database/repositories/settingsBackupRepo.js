@@ -468,7 +468,7 @@ async function verifyBackupFile(filePath, passphrase) {
         }
         const currentSchemaVersion = migrations_1.MIGRATIONS[migrations_1.MIGRATIONS.length - 1]?.version ?? 0;
         if (!integrity.ok || !hasCoreTable) {
-            throw new errors_1.AppError('BACKUP_ERROR', 'Selected file is not a valid Code Fusion Projects database backup.');
+            throw new errors_1.AppError('BACKUP_ERROR', 'Selected file is not a valid OnClick database backup.');
         }
         if (schemaVersion < 1 || schemaVersion > currentSchemaVersion) {
             throw new errors_1.AppError('BACKUP_ERROR', `Backup schema version ${schemaVersion} is not supported by this application.`);

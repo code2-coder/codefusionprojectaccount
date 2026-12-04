@@ -15,8 +15,8 @@ const errors_1 = require("../../database/errors");
 function resolveLogoDataUri(appRootPath, customLogoPath) {
     const candidates = [
         customLogoPath && node_fs_1.default.existsSync(customLogoPath) ? customLogoPath : '',
-        node_path_1.default.join(appRootPath, 'assets', 'logo', 'code-fusion-logo.jpg'),
-        node_path_1.default.join(process.resourcesPath || appRootPath, 'assets', 'logo', 'code-fusion-logo.jpg'),
+        node_path_1.default.join(appRootPath, 'assets', 'logo', 'onClick-billing-logo.png'),
+        node_path_1.default.join(process.resourcesPath || appRootPath, 'assets', 'logo', 'onClick-billing-logo.png'),
     ].filter(Boolean);
     for (const file of candidates) {
         try {

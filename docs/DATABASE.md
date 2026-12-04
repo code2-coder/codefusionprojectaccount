@@ -1,4 +1,4 @@
-# Code Fusion Projects — SQLite Database Architecture
+# OnClick — SQLite Database Architecture
 
 ## Engine & Safety Settings
 - **Driver:** Node 24 built-in `node:sqlite` (`DatabaseSync` & native online `sqlite.backup()`) bundled inside Electron 45.

@@ -92,7 +92,7 @@ export function BackupRestoreModule() {
     if (!restorePath) return;
     const ok = await confirm({
       title: 'Confirm Database Restoration',
-      message: 'Restoring replaces your current working database with the selected backup. Code Fusion Projects will automatically create a verified pre-restore safety backup of your current data first.',
+      message: 'Restoring replaces your current working database with the selected backup. OnClick will automatically create a verified pre-restore safety backup of your current data first.',
       confirmLabel: 'Verify & Restore Database',
       destructive: true,
     });

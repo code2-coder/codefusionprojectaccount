@@ -33,7 +33,7 @@ export function PinLockModal() {
     <div className="fixed inset-0 z-50 bg-[#FFFFFF]/95 backdrop-blur-xs flex items-center justify-center p-6">
       <Card className="w-full max-w-sm p-6 flex flex-col gap-4">
         <div className="flex flex-col items-center text-center">
-          {logoSrc && <img src={logoSrc} alt="Code Fusion Projects" className="w-16 h-16 object-contain mb-2" />}
+          {logoSrc && <img src={logoSrc} alt="OnClick" className="w-16 h-16 object-contain mb-2" />}
           <h1 className="text-base font-bold text-[#111111] m-0">Session Locked</h1>
           <p className="text-xs text-[#6B7280] mt-1 mb-0">
             Signed in as <strong>{session.fullName}</strong> ({session.roleDisplayName})

@@ -1,11 +1,11 @@
 {
-  "name": "code-fusion-projects",
-  "productName": "Code Fusion Projects",
+  "name": "onclick-billing",
+  "productName": "OnClick",
   "version": "1.0.0",
-  "description": "Code Fusion Projects — Offline-First Retail Billing, Inventory, Purchase & Business Management Software",
+  "description": "OnClick — Offline-First Retail Billing, Inventory, Purchase & Business Management Software",
   "author": {
-    "name": "Code Fusion Projects",
-    "email": "support@codefusionprojects.local"
+    "name": "OnClick",
+    "email": "support@onclick.local"
   },
   "license": "PROPRIETARY",
   "main": "dist-electron/electron/main/index.js",
@@ -51,9 +51,9 @@
     "uuid": "^11.1.1"
   },
   "build": {
-    "appId": "com.codefusionprojects.billing",
-    "productName": "Code Fusion Projects",
-    "copyright": "Copyright © 2026 Code Fusion Projects",
+    "appId": "com.onclick.billing",
+    "productName": "OnClick",
+    "copyright": "Copyright © 2026 OnClick",
     "directories": {
       "output": "dist",
       "buildResources": "assets/icons"
@@ -82,8 +82,8 @@
           ]
         }
       ],
-      "icon": "assets/icons/icon.ico",
-      "artifactName": "Code-Fusion-Projects-Setup.${ext}"
+      "icon": "assets/icons/onClick-billing-app.ico",
+      "artifactName": "OnClick-Setup.${ext}"
     },
     "nsis": {
       "oneClick": false,
@@ -91,21 +91,21 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Code Fusion Projects",
-      "uninstallDisplayName": "Code Fusion Projects",
+      "shortcutName": "OnClick",
+      "uninstallDisplayName": "OnClick",
       "deleteAppDataOnUninstall": false
     },
     "portable": {
-      "artifactName": "Code-Fusion-Projects-Portable-x64.exe"
+      "artifactName": "OnClick-Portable-x64.exe"
     },
     "mac": {
-      "artifactName": "Code-Fusion-Projects-macOS-${arch}.${ext}",
+      "artifactName": "OnClick-macOS-${arch}.${ext}",
       "bundleVersion": "1",
       "bundleShortVersion": "1.0.0",
       "entitlements": "build/entitlements.mac.plist",
       "entitlementsInherit": "build/entitlements.mac.plist",
       "category": "public.app-category.business",
-      "icon": "assets/icons/icon.png",
+      "icon": "assets/icons/onClick-billing-app.png",
       "target": [
         {
           "target": "dmg",
@@ -118,12 +118,12 @@
     },
     "linux": {
       "category": "Office",
-      "icon": "assets/icons/icon.png",
+      "icon": "assets/icons/onClick-billing-app.png",
       "target": [
         "AppImage",
         "deb"
       ],
-      "artifactName": "Code-Fusion-Projects-${arch}.${ext}"
+      "artifactName": "OnClick-${arch}.${ext}"
     }
   }
 }

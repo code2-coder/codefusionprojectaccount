@@ -247,13 +247,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               className="flex items-center gap-2.5 min-w-0 bg-transparent border-0 p-0 text-start cursor-pointer"
             >
               {logoSrc && (
-                <img src={logoSrc} alt="Code Fusion Projects" className="w-12 h-12 object-contain shrink-0" />
+                <img src={logoSrc} alt="OnClick" className="w-12 h-12 object-contain shrink-0" />
               )}
               <div className="min-w-0">
                 <div className="text-xs font-bold text-[#111111] truncate-line">
-                  {activeBusiness?.name || 'Code Fusion Projects'}
+                  {activeBusiness?.name || 'OnClick'}
                 </div>
-                <div className="text-[11px] text-[#6B7280] truncate-line">Code Fusion Projects</div>
+                <div className="text-[11px] text-[#6B7280] truncate-line">OnClick</div>
               </div>
             </button>
           )}
@@ -724,7 +724,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           ))}
         </div>
         <div className="mt-4 p-3 rounded border border-[#E5E7EB] bg-[#F9FAFB] text-xs text-[#6B7280]">
-          <strong>Code Fusion Projects v1.0.0:</strong> 100% offline-first billing and inventory platform. Local storage alone cannot protect against disk hardware failure or device loss — always maintain verified external backups from <strong>Backup &amp; Restore</strong>.
+          <strong>OnClick v1.0.0:</strong> 100% offline-first billing and inventory platform. Local storage alone cannot protect against disk hardware failure or device loss — always maintain verified external backups from <strong>Backup &amp; Restore</strong>.
         </div>
       </ModalDialog>
     </div>

@@ -7,8 +7,8 @@ import { AppError } from '../../database/errors';
 export function resolveLogoDataUri(appRootPath: string, customLogoPath?: string): string {
   const candidates = [
     customLogoPath && fs.existsSync(customLogoPath) ? customLogoPath : '',
-    path.join(appRootPath, 'assets', 'logo', 'code-fusion-logo.jpg'),
-    path.join(process.resourcesPath || appRootPath, 'assets', 'logo', 'code-fusion-logo.jpg'),
+    path.join(appRootPath, 'assets', 'logo', 'onClick-billing-logo.png'),
+    path.join(process.resourcesPath || appRootPath, 'assets', 'logo', 'onClick-billing-logo.png'),
   ].filter(Boolean);
 
   for (const file of candidates) {
