@@ -59,6 +59,7 @@ interface NavPayload {
   customerId?: number;
   supplierId?: number;
   productId?: number;
+  newProductBarcode?: string;
   stockFilter?: 'all' | 'low' | 'out';
 }
 

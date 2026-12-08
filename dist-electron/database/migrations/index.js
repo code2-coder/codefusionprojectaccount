@@ -188,6 +188,8 @@ CREATE TABLE IF NOT EXISTS products (
   name TEXT NOT NULL,
   sku TEXT NOT NULL DEFAULT '',
   barcode TEXT NOT NULL DEFAULT '',
+  barcode_type TEXT NOT NULL DEFAULT 'CODE128' CHECK(barcode_type IN ('CODE128', 'EAN13')),
+  barcode_generated_at TEXT,
   category_id INTEGER REFERENCES categories(id) ON DELETE SET NULL,
   brand_id INTEGER REFERENCES brands(id) ON DELETE SET NULL,
   unit_id INTEGER REFERENCES units(id) ON DELETE SET NULL,
@@ -1208,6 +1210,44 @@ exports.MIGRATIONS = [
             if (!columns.has('bank_qr_code_data_uri')) {
                 db.exec("ALTER TABLE business_settings ADD COLUMN bank_qr_code_data_uri TEXT NOT NULL DEFAULT ''");
             }
+        },
+    },
+    {
+        version: 11,
+        name: '011_product_barcode_management',
+        up: (db) => {
+            const columns = new Set(db.all('PRAGMA table_info(products)').map((column) => column.name));
+            if (!columns.has('barcode_type')) {
+                db.exec("ALTER TABLE products ADD COLUMN barcode_type TEXT NOT NULL DEFAULT 'CODE128'");
+            }
+            if (!columns.has('barcode_generated_at')) {
+                db.exec('ALTER TABLE products ADD COLUMN barcode_generated_at TEXT');
+            }
+            db.exec(`
+        CREATE TRIGGER IF NOT EXISTS trg_products_barcode_unique_insert
+        BEFORE INSERT ON products
+        WHEN NEW.barcode <> '' AND NEW.is_archived = 0
+          AND EXISTS (
+            SELECT 1 FROM products
+            WHERE business_id = NEW.business_id AND barcode = NEW.barcode AND is_archived = 0
+          )
+        BEGIN
+          SELECT RAISE(ABORT, 'Barcode is already assigned to another product.');
+        END;
+
+        CREATE TRIGGER IF NOT EXISTS trg_products_barcode_unique_update
+        BEFORE UPDATE OF business_id, barcode, is_archived ON products
+        WHEN NEW.barcode <> '' AND NEW.is_archived = 0
+          AND (NEW.barcode <> OLD.barcode OR NEW.business_id <> OLD.business_id OR NEW.is_archived <> OLD.is_archived)
+          AND EXISTS (
+            SELECT 1 FROM products
+            WHERE business_id = NEW.business_id AND barcode = NEW.barcode
+              AND is_archived = 0 AND id <> NEW.id
+          )
+        BEGIN
+          SELECT RAISE(ABORT, 'Barcode is already assigned to another product.');
+        END;
+      `);
         },
     },
 ];

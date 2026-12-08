@@ -59,6 +59,27 @@ function sanitizeImageUpload(ctx: AppContext, sourceFilePath: string, prefix: st
   return destPath;
 }
 
+function getProductImageDataUri(ctx: AppContext, imagePath: string): string | null {
+  if (!imagePath || !fs.existsSync(imagePath)) return null;
+  const assetRoot = fs.realpathSync(ctx.businessAssetsDir);
+  const realPath = fs.realpathSync(imagePath);
+  const relativePath = path.relative(assetRoot, realPath);
+  if (!relativePath || relativePath === '..' || relativePath.startsWith(`..${path.sep}`) || path.isAbsolute(relativePath)) {
+    return null;
+  }
+  const mimeTypeByExtension: Record<string, string> = {
+    '.jpg': 'image/jpeg',
+    '.jpeg': 'image/jpeg',
+    '.png': 'image/png',
+    '.webp': 'image/webp',
+  };
+  const mimeType = mimeTypeByExtension[path.extname(realPath).toLowerCase()];
+  if (!mimeType) return null;
+  const stat = fs.statSync(realPath);
+  if (!stat.isFile() || stat.size > 5 * 1024 * 1024) return null;
+  return `data:${mimeType};base64,${fs.readFileSync(realPath).toString('base64')}`;
+}
+
 function handle<TArgs extends unknown[], TResult>(
   ctx: AppContext,
   channel: string,
@@ -290,7 +311,10 @@ export function registerAllIpcHandlers(ctx: AppContext, getMainWindow: () => Bro
 
   handle(ctx, 'products:findBarcode', (code: string) => {
     const session = requireSession(ctx);
-    return catalogRepo.findProductByBarcodeOrSku(ctx.db, session.businessId, code);
+    const product = catalogRepo.findProductByBarcodeOrSku(ctx.db, session.businessId, code);
+    if (!product || !product.imagePath) return product;
+    const imageDataUri = getProductImageDataUri(ctx, product.imagePath);
+    return imageDataUri ? { ...product, imageDataUri } : product;
   });
 
   handle(ctx, 'products:create', (input: Omit<catalogRepo.ProductUpsertInput, 'businessId' | 'branchId'>) => {

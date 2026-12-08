@@ -100,6 +100,64 @@ describe('End-to-End Business Transactions & Accounting Integrity', () => {
     });
   });
 
+  it('creates indexed barcode products, validates format, and rejects duplicate assignments', () => {
+    const product = catalogRepo.createProduct(db, owner, {
+      businessId,
+      branchId: owner.branchId,
+      name: 'Barcode Item',
+      sku: 'BARCODE-1',
+      purchasePricePaise: 1000,
+      sellingPricePaise: 1500,
+    });
+
+    expect(product.barcode).toMatch(/^\d{13}$/);
+    expect(product.barcodeType).toBe('CODE128');
+    expect(product.barcodeGeneratedAt).toBeTruthy();
+    expect(catalogRepo.findProductByBarcodeOrSku(db, businessId, product.barcode)?.id).toBe(product.id);
+
+    const anotherProduct = catalogRepo.createProduct(db, owner, {
+      businessId,
+      branchId: owner.branchId,
+      name: 'Second Barcode Item',
+      purchasePricePaise: 1000,
+      sellingPricePaise: 1500,
+    });
+    expect(() => db.run('UPDATE products SET barcode = ? WHERE id = ?', product.barcode, anotherProduct.id))
+      .toThrow('Barcode is already assigned');
+
+    expect(() => catalogRepo.createProduct(db, owner, {
+      businessId,
+      branchId: owner.branchId,
+      name: 'Duplicate Barcode Item',
+      barcode: product.barcode,
+      barcodeType: 'CODE128',
+      purchasePricePaise: 1000,
+      sellingPricePaise: 1500,
+    })).toThrow('already assigned');
+
+    expect(() => catalogRepo.createProduct(db, owner, {
+      businessId,
+      branchId: owner.branchId,
+      name: 'Invalid EAN Item',
+      barcode: '4006381333932',
+      barcodeType: 'EAN13',
+      purchasePricePaise: 1000,
+      sellingPricePaise: 1500,
+    })).toThrow('valid check digit');
+
+    const eanProduct = catalogRepo.createProduct(db, owner, {
+      businessId,
+      branchId: owner.branchId,
+      name: 'EAN-13 Item',
+      barcode: '4006381333931',
+      barcodeType: 'EAN13',
+      purchasePricePaise: 1000,
+      sellingPricePaise: 1500,
+    });
+    expect(eanProduct.barcodeType).toBe('EAN13');
+    expect(eanProduct.barcode).toBe('4006381333931');
+  });
+
   it('permanently deletes only products without stock or transaction history', () => {
     const unusedProduct = catalogRepo.createProduct(db, owner, {
       businessId,

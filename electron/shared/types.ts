@@ -25,6 +25,7 @@ export type PermissionCode =
   | 'change_price';
 
 export type DiscountType = 'none' | 'flat' | 'percent';
+export type BarcodeType = 'CODE128' | 'EAN13';
 
 export type PaymentMethod =
   | 'cash'
@@ -139,6 +140,8 @@ export interface ProductRecord {
   name: string;
   sku: string;
   barcode: string;
+  barcodeType: BarcodeType;
+  barcodeGeneratedAt: string | null;
   categoryId: number | null;
   categoryName?: string | null;
   brandId: number | null;
@@ -155,6 +158,7 @@ export interface ProductRecord {
   currentStockMilli: number;
   description: string;
   imagePath: string;
+  imageDataUri?: string;
   warrantyMonths: number;
   serviceDetails: string;
   hsnSac: string;

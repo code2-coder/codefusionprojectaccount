@@ -236,7 +236,11 @@ A product can include:
 
 Use **Categories**, **Brands**, and **Units** to maintain reusable catalog values.
 
-Before catalog import or export, verify the column template shown by the software. Check duplicate barcodes and SKUs before completing an import.
+New products receive a unique Code 128 barcode automatically. In the product editor, choose **Code 128** or **EAN-13**, enter a barcode manually, or select **Generate** to replace it. Generated EAN-13 codes use the internal-use range; enter a supplier-assigned EAN-13 when one is already assigned to the product. EAN-13 values are checked for a valid check digit. The preview updates as the value changes. Product rows provide barcode printing and PNG download; select multiple rows to print a batch.
+
+The label preview supports 50 × 25 mm, 40 × 30 mm, and A4 sheets. Set the number of copies per product and optionally include the business name and selling price, then print or save the labels as PDF.
+
+Before catalog import or export, verify the column template shown by the software. Duplicate barcodes on non-archived products are rejected within the current business.
 
 ## 9. Inventory
 
@@ -267,10 +271,10 @@ Open **Sales / Billing** or press **F2**.
 
 ### Create a sale
 
-1. Scan or type in **Product / barcode (F3)**.
-2. Select a product from the search results.
-3. Enter quantity.
-4. Enter line and bill discounts when allowed.
+1. Scan into the **Barcode scanner** field or press **F3** to search by product name, SKU, or barcode. Keyboard-wedge USB scanners work as keyboard input devices and need no extra driver when supported by the scanner.
+2. Set **Scanner suffix** to match the scanner (normally **Enter**, sometimes **Tab**). **Pause (180 ms)** supports devices configured without a suffix. The selected setting is saved on this computer.
+3. Keep the barcode field focused for continuous scans; rapid scans are queued and repeated scans increase the existing cart line. Unknown, inactive, and archived products are not added. Out-of-stock items are blocked unless the business has explicitly enabled negative stock.
+4. To add manually, select a product from the search results. Adjust quantity, line and bill discounts when allowed.
 5. Search for a customer with **Customer Search (F4)**.
 6. For a named customer, select the customer. For an unnamed counter sale, use Walk-in Customer and optionally enter a name.
 7. Select a payment method: Cash, UPI, Card, Bank Transfer, or Credit Sale.

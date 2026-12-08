@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   CheckCircle2,
+  Barcode,
   Download,
   PauseCircle,
   PlayCircle,
@@ -56,7 +57,7 @@ function newIdempotencyKey(): string {
 }
 
 export function BillingModule() {
-  const { activeBusiness, customLogoDataUri, defaultLogoDataUri, can, navPayload, notify, confirm } = useApp();
+  const { activeBusiness, customLogoDataUri, defaultLogoDataUri, can, navPayload, notify, confirm, navigate } = useApp();
 
   const [products, setProducts] = useState<ProductRecord[]>([]);
   const [customers, setCustomers] = useState<CustomerRecord[]>([]);
@@ -65,6 +66,18 @@ export function BillingModule() {
   const [heldBills, setHeldBills] = useState<Array<{ id: number; hold_number: string; label: string; customer_name: string; payload_json: string; created_at: string }>>([]);
 
   const [productQuery, setProductQuery] = useState('');
+  const [scanInput, setScanInput] = useState('');
+  const [scanSuffix, setScanSuffix] = useState<'Enter' | 'Tab' | 'Pause'>(() => {
+    const saved = window.localStorage.getItem('onclick.barcodeScanSuffix');
+    return saved === 'Tab' || saved === 'Pause' ? saved : 'Enter';
+  });
+  const [scanStatus, setScanStatus] = useState<{
+    kind: 'ready' | 'success' | 'error';
+    message: string;
+    code?: string;
+    product?: ProductRecord;
+    quantity?: number;
+  }>({ kind: 'ready', message: 'Scanner ready. Scan a product barcode to add it to the bill.' });
   const [productSearchFocused, setProductSearchFocused] = useState(false);
   const [activeSuggestionIndex, setActiveSuggestionIndex] = useState(-1);
   const [customerQuery, setCustomerQuery] = useState('');
@@ -106,11 +119,24 @@ export function BillingModule() {
   const [lastPdfPath, setLastPdfPath] = useState<string | null>(null);
 
   const productSearchRef = useRef<HTMLInputElement>(null);
+  const barcodeScanRef = useRef<HTMLInputElement>(null);
   const activeSuggestionRef = useRef<HTMLButtonElement>(null);
   const customerSelectRef = useRef<HTMLSelectElement>(null);
+  const cartSnapshotRef = useRef<CartLine[]>([]);
+  const scanBufferRef = useRef('');
+  const scanLastKeyAtRef = useRef(0);
+  const scanQueueRef = useRef<Promise<void>>(Promise.resolve());
 
   const currency = activeBusiness?.currency || 'INR';
   const canChangePrice = can('change_price');
+
+  useEffect(() => {
+    cartSnapshotRef.current = cart;
+  }, [cart]);
+
+  useEffect(() => {
+    window.localStorage.setItem('onclick.barcodeScanSuffix', scanSuffix);
+  }, [scanSuffix]);
 
   const loadReferenceData = useCallback(async () => {
     try {
@@ -359,16 +385,28 @@ export function BillingModule() {
 
   const addProductToCart = useCallback(
     (prod: ProductRecord) => {
-      setCart((prev) => {
-        const existingIdx = prev.findIndex((line) => line.productId === prod.id);
-        if (existingIdx >= 0) {
-          const copy = [...prev];
-          const currQty = Number(copy[existingIdx].quantityStr) || 0;
-          copy[existingIdx] = { ...copy[existingIdx], quantityStr: String(currQty + 1) };
-          return copy;
-        }
-        return [
-          ...prev,
+      const current = cartSnapshotRef.current;
+      const existingIdx = current.findIndex((line) => line.productId === prod.id);
+      const currentQuantityMilli = current
+        .filter((line) => line.productId === prod.id)
+        .reduce((sum, line) => sum + toMilliUnits(line.quantityStr), 0);
+      if (
+        activeReplacementSaleId === null
+        && !activeBusiness?.allowNegativeStock
+        && currentQuantityMilli + 1000 > prod.currentStockMilli
+      ) {
+        notify('error', prod.currentStockMilli <= 0 ? 'Out of Stock' : 'Insufficient Stock', `${prod.name}: ${formatQuantity(prod.currentStockMilli)} available.`);
+        return false;
+      }
+
+      let next: CartLine[];
+      if (existingIdx >= 0) {
+        next = [...current];
+        const currQty = Number(next[existingIdx].quantityStr) || 0;
+        next[existingIdx] = { ...next[existingIdx], quantityStr: String(currQty + 1) };
+      } else {
+        next = [
+          ...current,
           {
             uid: `${prod.id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
             productId: prod.id,
@@ -385,10 +423,102 @@ export function BillingModule() {
             discountInput: '0',
           },
         ];
-      });
+      }
+      cartSnapshotRef.current = next;
+      setCart(next);
+      return true;
     },
-    []
+    [activeBusiness?.allowNegativeStock, activeReplacementSaleId, notify]
   );
+
+  const queueBarcodeScan = useCallback((rawCode: string) => {
+    const code = rawCode.trim();
+    if (!code) return;
+    scanBufferRef.current = '';
+    setScanInput('');
+    setScanStatus({ kind: 'ready', message: `Looking up ${code}…`, code });
+    scanQueueRef.current = scanQueueRef.current.then(async () => {
+      try {
+        const product = await api.findProductByBarcode<ProductRecord | null>(code);
+        if (!product) {
+          setScanStatus({ kind: 'error', message: 'Product Not Found', code });
+          return;
+        }
+        if (product.isArchived || !product.isActive) {
+          setScanStatus({
+            kind: 'error',
+            message: product.isArchived ? 'Product is archived' : 'Product is inactive',
+            code,
+            product,
+          });
+          return;
+        }
+        const added = addProductToCart(product);
+        if (!added) {
+          setScanStatus({
+            kind: 'error',
+            message: product.currentStockMilli <= 0 && !activeBusiness?.allowNegativeStock
+              ? 'Out of Stock'
+              : 'Insufficient Stock',
+            code,
+            product,
+          });
+          return;
+        }
+        const quantity = cartSnapshotRef.current
+          .filter((line) => line.productId === product.id)
+          .reduce((sum, line) => sum + toMilliUnits(line.quantityStr), 0) / 1000;
+        setScanStatus({ kind: 'success', message: 'Added to Cart Successfully', code, product, quantity });
+      } catch (error) {
+        setScanStatus({
+          kind: 'error',
+          message: error instanceof Error ? error.message : 'Unable to look up this barcode.',
+          code,
+        });
+      }
+    });
+  }, [activeBusiness?.allowNegativeStock, addProductToCart]);
+
+  const handleBarcodeScanKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.repeat) return;
+    if ((scanSuffix === 'Enter' && event.key === 'Enter') || (scanSuffix === 'Tab' && event.key === 'Tab')) {
+      event.preventDefault();
+      queueBarcodeScan(event.currentTarget.value);
+    }
+  };
+
+  useEffect(() => {
+    if (scanSuffix !== 'Pause' || !scanInput.trim()) return undefined;
+    const timeout = window.setTimeout(() => queueBarcodeScan(scanInput), 180);
+    return () => window.clearTimeout(timeout);
+  }, [queueBarcodeScan, scanInput, scanSuffix]);
+
+  useEffect(() => {
+    const onGlobalScanKeyDown = (event: KeyboardEvent) => {
+      if (event.repeat) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
+      const now = Date.now();
+      if (now - scanLastKeyAtRef.current > 90) scanBufferRef.current = '';
+      scanLastKeyAtRef.current = now;
+
+      const isSuffix = event.key === 'Enter' && scanSuffix === 'Enter'
+        || event.key === 'Tab' && scanSuffix === 'Tab';
+      if (isSuffix && scanBufferRef.current.length > 0) {
+        event.preventDefault();
+        const code = scanBufferRef.current;
+        scanBufferRef.current = '';
+        queueBarcodeScan(code);
+        return;
+      }
+      if (event.key.length === 1 && !event.ctrlKey && !event.altKey && !event.metaKey) {
+        scanBufferRef.current += event.key;
+        setScanInput(scanBufferRef.current);
+      }
+    };
+    window.addEventListener('keydown', onGlobalScanKeyDown);
+    return () => window.removeEventListener('keydown', onGlobalScanKeyDown);
+  }, [queueBarcodeScan, scanSuffix]);
 
   const filteredProducts = useMemo(() => {
     const q = productQuery.trim().toLowerCase();
@@ -426,6 +556,10 @@ export function BillingModule() {
     if (q) {
       const exact = await api.findProductByBarcode<ProductRecord | null>(q);
       if (exact) {
+        if (!exact.isActive || exact.isArchived) {
+          notify('error', exact.isArchived ? 'Product Archived' : 'Product Inactive', `${exact.name} is not available for billing.`);
+          return;
+        }
         addProductToCart(exact);
         setProductQuery('');
         setActiveSuggestionIndex(-1);
@@ -1064,6 +1198,88 @@ export function BillingModule() {
       <div className="pos-layout">
         {/* Left Panel: Search, Product Catalog & Cart Table */}
         <div className="pos-products-column flex flex-col gap-3">
+          <Card className="p-3 shadow-sm">
+            <div className="mb-2 flex items-center gap-2">
+              <Barcode className="h-4 w-4 text-[#475569]" aria-hidden="true" />
+              <div>
+                <h2 className="m-0 text-sm font-semibold text-[#111111]">Barcode scanner</h2>
+                <p className="m-0 mt-0.5 text-[11px] text-[#6B7280]">USB keyboard-wedge scanners work without drivers. Keep this screen open to scan continuously.</p>
+              </div>
+            </div>
+            <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_160px]">
+              <Field label="Scan barcode here" htmlFor="pos-barcode-scanner">
+                <input
+                  ref={barcodeScanRef}
+                  id="pos-barcode-scanner"
+                  className={inputClass}
+                  value={scanInput}
+                  onChange={(event) => setScanInput(event.target.value)}
+                  onKeyDown={handleBarcodeScanKeyDown}
+                  placeholder="Ready for scanner input..."
+                  autoComplete="off"
+                  autoFocus
+                  aria-describedby="pos-barcode-scan-status"
+                />
+              </Field>
+              <Field label="Scanner suffix" htmlFor="pos-scanner-suffix">
+                <select id="pos-scanner-suffix" className={inputClass} value={scanSuffix} onChange={(event) => setScanSuffix(event.target.value as typeof scanSuffix)}>
+                  <option value="Enter">Enter</option>
+                  <option value="Tab">Tab</option>
+                  <option value="Pause">Pause (180 ms)</option>
+                </select>
+              </Field>
+            </div>
+            <div
+              id="pos-barcode-scan-status"
+              role="status"
+              aria-live="polite"
+              className={`mt-3 rounded-md border px-3 py-2 text-xs ${
+                scanStatus.kind === 'success'
+                  ? 'border-[#86EFAC] bg-[#F0FDF4] text-[#166534]'
+                  : scanStatus.kind === 'error'
+                    ? 'border-[#FCA5A5] bg-[#FEF2F2] text-[#991B1B]'
+                    : 'border-[#E5E7EB] bg-[#F8FAFC] text-[#475569]'
+              }`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <strong>{scanStatus.message}</strong>
+                {scanStatus.kind === 'error' && scanStatus.code && !scanStatus.product && can('manage_inventory') && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => navigate('products', { newProductBarcode: scanStatus.code })}
+                  >
+                    Create product
+                  </Button>
+                )}
+              </div>
+              {scanStatus.product && (
+                <div className="mt-2 flex items-center gap-3">
+                  {scanStatus.product.imageDataUri && (
+                    <img
+                      src={scanStatus.product.imageDataUri}
+                      alt={scanStatus.product.name}
+                      className="h-14 w-14 rounded border border-[#E5E7EB] object-cover"
+                    />
+                  )}
+                  <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-[11px]">
+                    <span><strong>Product:</strong> {scanStatus.product.name}</span>
+                    <span><strong>Barcode:</strong> {scanStatus.product.barcode}</span>
+                    <span><strong>SKU:</strong> {scanStatus.product.sku || '—'}</span>
+                    <span><strong>Price:</strong> {formatCurrency(scanStatus.product.sellingPricePaise, currency)}</span>
+                    <span><strong>Quantity:</strong> {scanStatus.quantity ?? '—'}</span>
+                    <span><strong>Available stock:</strong> {formatQuantity(scanStatus.product.currentStockMilli)} {scanStatus.product.unitShortName || 'pcs'}</span>
+                    {scanStatus.quantity !== undefined && (
+                      <span className="col-span-2"><strong>Line total:</strong> {formatCurrency(scanStatus.product.sellingPricePaise * scanStatus.quantity, currency)}</span>
+                    )}
+                  </div>
+                </div>
+              )}
+              {scanStatus.kind === 'ready' && !scanStatus.code && (
+                <p className="mb-0 mt-1 text-[11px]">No scanner response? Check the USB connection and configure its suffix to match the selector above.</p>
+              )}
+            </div>
+          </Card>
           <Card className="pos-search-card p-3 flex flex-col gap-3 shadow-sm">
             <div className="pos-search-toolbar">
               <div className="pos-product-search">
@@ -1094,7 +1310,6 @@ export function BillingModule() {
                         ? `pos-product-option-${suggestedProducts[activeSuggestionIndex].id}`
                         : undefined
                     }
-                    autoFocus
                   />
                 </Field>
                 {(productSearchFocused || productQuery.trim()) && (

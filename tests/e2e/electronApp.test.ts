@@ -102,6 +102,7 @@ describe('Electron Desktop App End-to-End Flow', () => {
     }
 
     // --- Full E2E (runs when Playwright CDP bridge successfully attached) ---
+    let productBarcode = '';
 
     // 1. First-time Setup Wizard
     await page.getByLabel(/Business \/ Shop Name/i).fill('Code Fusion Demo Mart');
@@ -138,6 +139,9 @@ describe('Electron Desktop App End-to-End Flow', () => {
     await page.locator('#pf-os').fill('20');
     await page.getByRole('button', { name: /Create Product/i }).click();
     await page.getByText('Wireless Mouse').first().waitFor({ state: 'visible' });
+    const productRow = page.getByRole('row').filter({ hasText: 'Wireless Mouse' }).first();
+    productBarcode = (await productRow.locator('td').nth(2).innerText()).split(/\r?\n/)[0].trim();
+    expect(productBarcode).toMatch(/^\d{13}$/);
 
     // 4. Create Customer
     await page.getByRole('button', { name: /^Customers$/i }).click();
@@ -149,7 +153,18 @@ describe('Electron Desktop App End-to-End Flow', () => {
 
     // 5. Complete Cash Sale — verify NO GST fields appear
     await page.getByRole('button', { name: /Sales \/ Billing/i }).click();
-    await page.getByRole('button', { name: /Wireless Mouse/i }).click();
+    const scannerInput = page.locator('#pos-barcode-scanner');
+    await scannerInput.fill(productBarcode);
+    await scannerInput.press('Enter');
+    await page.getByText('Added to Cart Successfully').waitFor({ state: 'visible' });
+    await scannerInput.fill(productBarcode);
+    await scannerInput.press('Enter');
+    await expect.poll(() => page.getByLabel('Quantity for Wireless Mouse').inputValue()).toBe('2');
+    await scannerInput.fill('9999999999999');
+    await scannerInput.press('Enter');
+    await page.getByText('Product Not Found').waitFor({ state: 'visible' });
+    expect(await page.getByLabel('Quantity for Wireless Mouse').inputValue()).toBe('2');
+    await page.getByRole('button', { name: 'Create product' }).waitFor({ state: 'visible' });
     await page.getByRole('button', { name: /Complete Sale \(F9\)/i }).click();
     await page.getByText(/CFP-00001/i).first().waitFor({ state: 'visible' });
     const bodyText = await page.locator('body').innerText();

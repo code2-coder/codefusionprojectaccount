@@ -87,6 +87,29 @@ function sanitizeImageUpload(ctx, sourceFilePath, prefix) {
     node_fs_1.default.copyFileSync(sourceFilePath, destPath);
     return destPath;
 }
+function getProductImageDataUri(ctx, imagePath) {
+    if (!imagePath || !node_fs_1.default.existsSync(imagePath))
+        return null;
+    const assetRoot = node_fs_1.default.realpathSync(ctx.businessAssetsDir);
+    const realPath = node_fs_1.default.realpathSync(imagePath);
+    const relativePath = node_path_1.default.relative(assetRoot, realPath);
+    if (!relativePath || relativePath === '..' || relativePath.startsWith(`..${node_path_1.default.sep}`) || node_path_1.default.isAbsolute(relativePath)) {
+        return null;
+    }
+    const mimeTypeByExtension = {
+        '.jpg': 'image/jpeg',
+        '.jpeg': 'image/jpeg',
+        '.png': 'image/png',
+        '.webp': 'image/webp',
+    };
+    const mimeType = mimeTypeByExtension[node_path_1.default.extname(realPath).toLowerCase()];
+    if (!mimeType)
+        return null;
+    const stat = node_fs_1.default.statSync(realPath);
+    if (!stat.isFile() || stat.size > 5 * 1024 * 1024)
+        return null;
+    return `data:${mimeType};base64,${node_fs_1.default.readFileSync(realPath).toString('base64')}`;
+}
 function handle(ctx, channel, fn) {
     electron_1.ipcMain.handle(channel, async (_event, ...args) => {
         try {
@@ -287,7 +310,11 @@ function registerAllIpcHandlers(ctx, getMainWindow) {
     });
     handle(ctx, 'products:findBarcode', (code) => {
         const session = requireSession(ctx);
-        return catalogRepo.findProductByBarcodeOrSku(ctx.db, session.businessId, code);
+        const product = catalogRepo.findProductByBarcodeOrSku(ctx.db, session.businessId, code);
+        if (!product || !product.imagePath)
+            return product;
+        const imageDataUri = getProductImageDataUri(ctx, product.imagePath);
+        return imageDataUri ? { ...product, imageDataUri } : product;
     });
     handle(ctx, 'products:create', (input) => {
         const session = requirePermission(ctx, 'manage_inventory');

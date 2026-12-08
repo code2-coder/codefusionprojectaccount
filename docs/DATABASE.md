@@ -29,5 +29,6 @@
 - Customer profiles use additive migration v4 columns for contact, billing/shipping addresses, business details, preferences, tags, and source. Possible duplicates are surfaced before saving; owner approval is required to proceed, while customer codes remain unique.
 - Receipts and their invoice, opening-balance, or advance allocations are stored transactionally in `sale_payments`, `customer_payment_allocations`, `customer_ledger`, and `account_transactions`. Customer records are deactivated, never deleted, to preserve history.
 - Supplier migration v7 adds unique per-business supplier codes and contact lookup indexes. Supplier opening payables are stored in integer paise and posted to `supplier_ledger` as `opening` entries, separate from purchase records.
+- Product migration v11 adds `products.barcode_type` (`CODE128` or `EAN13`) and nullable `products.barcode_generated_at` without rewriting existing products or invoice snapshots. The existing `(business_id, barcode)` lookup index supports exact scans; database triggers reject duplicate non-empty barcodes for non-archived products within a business while allowing products without barcodes and archived-code reuse.
 
 Full SQL definition: [schema.sql](file:///f:/VaibhavPawar/VaibhavSpace/projects/accountApp/database/schema/schema.sql)

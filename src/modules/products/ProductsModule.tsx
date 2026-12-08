@@ -1,8 +1,10 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { Archive, Copy, Edit3, FileSpreadsheet, Plus, RotateCcw, Trash2, Upload } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Archive, Barcode, Copy, Download, Edit3, FileSpreadsheet, Plus, Printer, RotateCcw, Trash2, Upload } from 'lucide-react';
 import { api } from '../../services/api';
 import { useApp } from '../../stores/AppContext';
 import { formatCurrency, formatQuantity, fromMilliUnits, fromPaise, toMilliUnits, toPaise } from '@shared/calculations';
+import type { BarcodeType } from '@shared/types';
+import { buildBarcodeLabelHtml, downloadBarcodePng, generateBarcodeValue, isValidBarcode, renderBarcodeSvg, type BarcodeLabelSize, type BarcodeLabelProduct } from '../../utils/barcodes';
 import {
   Button,
   Card,
@@ -17,7 +19,7 @@ import {
 import type { BrandRecord, CategoryRecord, ProductRecord, UnitRecord } from '@shared/types';
 
 export function ProductsModule() {
-  const { activeBusiness, refreshTick, confirm, notify } = useApp();
+  const { activeBusiness, refreshTick, confirm, notify, navPayload, navigate } = useApp();
   const [products, setProducts] = useState<ProductRecord[]>([]);
   const [total, setTotal] = useState(0);
   const [categories, setCategories] = useState<CategoryRecord[]>([]);
@@ -35,6 +37,8 @@ export function ProductsModule() {
   const [name, setName] = useState('');
   const [sku, setSku] = useState('');
   const [barcode, setBarcode] = useState('');
+  const [barcodeType, setBarcodeType] = useState<BarcodeType>('CODE128');
+  const [barcodeGeneratedAt, setBarcodeGeneratedAt] = useState<string | null>(null);
   const [categoryId, setCategoryId] = useState<number | ''>('');
   const [brandId, setBrandId] = useState<number | ''>('');
   const [unitId, setUnitId] = useState<number | ''>('');
@@ -50,8 +54,33 @@ export function ProductsModule() {
   const [gstRate, setGstRate] = useState('0');
   const [imagePath, setImagePath] = useState('');
   const [isActive, setIsActive] = useState(true);
+  const [selectedProductIds, setSelectedProductIds] = useState<number[]>([]);
+  const [labelProducts, setLabelProducts] = useState<BarcodeLabelProduct[]>([]);
+  const [labelModalOpen, setLabelModalOpen] = useState(false);
+  const [labelSize, setLabelSize] = useState<BarcodeLabelSize>('50x25');
+  const [labelCopies, setLabelCopies] = useState('1');
+  const [labelIncludePrice, setLabelIncludePrice] = useState(false);
+  const [labelIncludeBusiness, setLabelIncludeBusiness] = useState(true);
+  const [barcodePreviewError, setBarcodePreviewError] = useState('');
+  const barcodePreviewRef = useRef<SVGSVGElement>(null);
 
   const currency = activeBusiness?.currency || 'INR';
+
+  useEffect(() => {
+    if (!barcodePreviewRef.current) return;
+    if (!barcode) {
+      barcodePreviewRef.current.replaceChildren();
+      setBarcodePreviewError('');
+      return;
+    }
+    try {
+      renderBarcodeSvg(barcodePreviewRef.current, barcode, barcodeType, { height: 44, displayValue: true });
+      setBarcodePreviewError('');
+    } catch (error) {
+      barcodePreviewRef.current.replaceChildren();
+      setBarcodePreviewError(error instanceof Error ? error.message : 'Unable to render barcode preview.');
+    }
+  }, [barcode, barcodeType]);
 
   const loadAll = useCallback(async () => {
     setLoading(true);
@@ -84,11 +113,19 @@ export function ProductsModule() {
     loadAll();
   }, [loadAll, refreshTick]);
 
-  const openCreate = () => {
+  useEffect(() => {
+    setSelectedProductIds([]);
+  }, [page, search, stockFilter, showArchived]);
+
+  const openCreate = (initialBarcode = '') => {
     setEditingId(null);
     setName('');
     setSku('');
-    setBarcode('');
+    const initialType: BarcodeType = initialBarcode && isValidBarcode(initialBarcode, 'EAN13') ? 'EAN13' : 'CODE128';
+    const generatedBarcode = initialBarcode || generateBarcodeValue(initialType);
+    setBarcode(generatedBarcode);
+    setBarcodeType(initialType);
+    setBarcodeGeneratedAt(initialBarcode ? null : new Date().toISOString());
     setCategoryId(categories[0]?.id ?? '');
     setBrandId(brands[0]?.id ?? '');
     setUnitId(units[0]?.id ?? '');
@@ -107,11 +144,82 @@ export function ProductsModule() {
     setModalOpen(true);
   };
 
+  useEffect(() => {
+    if (!navPayload?.newProductBarcode) return;
+    openCreate(navPayload.newProductBarcode);
+    navigate('products', null);
+  }, [navPayload, navigate]);
+
+  const openBarcodeLabels = (selected: ProductRecord[]) => {
+    const validProducts = selected.filter((product) => product.barcode && isValidBarcode(product.barcode, product.barcodeType));
+    if (validProducts.length !== selected.length) {
+      notify('error', 'Barcode Unavailable', 'One or more selected products have a missing or invalid barcode. Update them before printing labels.');
+    }
+    if (validProducts.length === 0) return;
+    setLabelProducts(validProducts.map(({ name: productName, barcode: productBarcode, barcodeType: type, sellingPricePaise }) => ({
+      name: productName,
+      barcode: productBarcode,
+      barcodeType: type,
+      sellingPricePaise,
+    })));
+    setLabelCopies('1');
+    setLabelModalOpen(true);
+  };
+
+  const labelPreviewHtml = useMemo(() => {
+    if (!labelModalOpen || labelProducts.length === 0) return '';
+    return buildBarcodeLabelHtml(labelProducts, {
+      businessName: labelIncludeBusiness ? activeBusiness?.name : undefined,
+      includePrice: labelIncludePrice,
+      labelSize,
+      copies: Number(labelCopies) || 1,
+    });
+  }, [activeBusiness?.name, labelCopies, labelIncludeBusiness, labelIncludePrice, labelModalOpen, labelProducts, labelSize]);
+
+  const labelPrintOptions = {
+    paperSize: labelSize === 'A4' ? 'A4' as const : 'custom' as const,
+    customWidthMm: labelSize === '40x30' ? 40 : 50,
+    customHeightMm: labelSize === '40x30' ? 30 : 25,
+    orientation: 'portrait' as const,
+  };
+
+  const printBarcodeLabels = async () => {
+    try {
+      await api.printDocument(labelPreviewHtml, labelPrintOptions);
+      notify('success', 'Labels Sent to Printer', `${labelProducts.length * (Number(labelCopies) || 1)} barcode labels prepared.`);
+    } catch (err) {
+      notify('error', 'Print Failed', err instanceof Error ? err.message : 'Unable to print barcode labels.');
+    }
+  };
+
+  const exportBarcodeLabelsPdf = async () => {
+    try {
+      const result = await api.exportPdf(labelPreviewHtml, {
+        ...labelPrintOptions,
+        suggestedFilename: 'product-barcode-labels.pdf',
+      });
+      if (result.filePath) notify('success', 'PDF Saved', result.filePath);
+    } catch (err) {
+      notify('error', 'PDF Export Failed', err instanceof Error ? err.message : 'Unable to export barcode labels.');
+    }
+  };
+
+  const downloadProductBarcode = async (product: ProductRecord) => {
+    try {
+      await downloadBarcodePng(product.barcode, product.barcodeType, `${product.barcode}.png`);
+      notify('success', 'Barcode Downloaded', `${product.name} barcode saved as PNG.`);
+    } catch (err) {
+      notify('error', 'Download Failed', err instanceof Error ? err.message : 'Unable to download barcode.');
+    }
+  };
+
   const openEdit = (p: ProductRecord) => {
     setEditingId(p.id);
     setName(p.name);
     setSku(p.sku);
     setBarcode(p.barcode);
+    setBarcodeType(p.barcodeType);
+    setBarcodeGeneratedAt(p.barcodeGeneratedAt);
     setCategoryId(p.categoryId ?? '');
     setBrandId(p.brandId ?? '');
     setUnitId(p.unitId ?? '');
@@ -132,12 +240,20 @@ export function ProductsModule() {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (barcode && !isValidBarcode(barcode.trim(), barcodeType)) {
+      notify('error', 'Invalid Barcode', barcodeType === 'EAN13'
+        ? 'EAN-13 requires 13 digits and a valid check digit.'
+        : 'Code 128 requires 1 to 80 printable ASCII characters.');
+      return;
+    }
     try {
       const payload = {
         id: editingId ?? undefined,
         name,
         sku,
         barcode,
+        barcodeType,
+        barcodeGeneratedAt,
         categoryId: categoryId || null,
         brandId: brandId || null,
         unitId: unitId || null,
@@ -229,6 +345,22 @@ export function ProductsModule() {
 
   const columns: TableColumn<ProductRecord>[] = [
     {
+      key: 'select',
+      header: 'Select',
+      render: (product) => (
+        <input
+          type="checkbox"
+          aria-label={`Select ${product.name} for barcode printing`}
+          checked={selectedProductIds.includes(product.id)}
+          onChange={(event) => setSelectedProductIds((current) =>
+            event.target.checked
+              ? [...current, product.id]
+              : current.filter((id) => id !== product.id)
+          )}
+        />
+      ),
+    },
+    {
       key: 'name',
       header: 'Product',
       sortable: true,
@@ -237,8 +369,18 @@ export function ProductsModule() {
         <div>
           <div className="font-semibold text-[#111111]">{r.name}</div>
           <div className="text-[11px] text-[#6B7280]">
-            {[r.sku && `SKU: ${r.sku}`, r.barcode && `Barcode: ${r.barcode}`].filter(Boolean).join(' • ') || `ID #${r.id}`}
+            {r.sku ? `SKU: ${r.sku}` : `ID #${r.id}`}
           </div>
+        </div>
+      ),
+    },
+    {
+      key: 'barcode',
+      header: 'Barcode',
+      render: (product) => (
+        <div className="font-mono text-xs">
+          <div>{product.barcode || '—'}</div>
+          {product.barcode && <div className="text-[10px] text-[#6B7280]">{product.barcodeType}</div>}
         </div>
       ),
     },
@@ -296,13 +438,21 @@ export function ProductsModule() {
       header: 'Actions',
       render: (r) => (
         <div className="flex items-center gap-1">
-          <Button size="sm" variant="ghost" aria-label={`Edit ${r.name}`} onClick={() => openEdit(r)}>
+          <Button size="sm" variant="ghost" aria-label="Print barcode label" aria-description={`For ${r.name}`} title={`Print barcode for ${r.name}`} disabled={!r.barcode} onClick={() => openBarcodeLabels([r])}>
+            <Printer className="w-3.5 h-3.5" aria-hidden="true" />
+          </Button>
+          <Button size="sm" variant="ghost" aria-label="Download barcode PNG" aria-description={`For ${r.name}`} title={`Download barcode PNG for ${r.name}`} disabled={!r.barcode} onClick={() => downloadProductBarcode(r)}>
+            <Download className="w-3.5 h-3.5" aria-hidden="true" />
+          </Button>
+          <Button size="sm" variant="ghost" aria-label="Edit product" aria-description={`Edit ${r.name}`} title={`Edit ${r.name}`} onClick={() => openEdit(r)}>
             <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
           </Button>
           <Button
             size="sm"
             variant="ghost"
-            aria-label={`Duplicate ${r.name}`}
+            aria-label="Duplicate product"
+            aria-description={`Duplicate ${r.name}`}
+            title={`Duplicate ${r.name}`}
             onClick={async () => {
               await api.duplicateProduct(r.id);
               await loadAll();
@@ -314,7 +464,9 @@ export function ProductsModule() {
           <Button
             size="sm"
             variant="ghost"
-            aria-label={r.isArchived ? `Restore ${r.name}` : `Archive ${r.name}`}
+            aria-label={r.isArchived ? 'Restore product' : 'Archive product'}
+            aria-description={`${r.isArchived ? 'Restore' : 'Archive'} ${r.name}`}
+            title={`${r.isArchived ? 'Restore' : 'Archive'} ${r.name}`}
             onClick={async () => {
               const ok = await confirm({
                 title: `${r.isArchived ? 'Restore' : 'Archive'} "${r.name}"?`,
@@ -333,7 +485,9 @@ export function ProductsModule() {
           <Button
             size="sm"
             variant="ghost"
-            aria-label={`Delete ${r.name}`}
+            aria-label="Delete product"
+            aria-description={`Delete ${r.name}`}
+            title={`Delete ${r.name}`}
             onClick={async () => {
               const ok = await confirm({
                 title: `Permanently delete "${r.name}"?`,
@@ -374,7 +528,15 @@ export function ProductsModule() {
             <Button variant="secondary" size="sm" onClick={() => handleExport('xlsx')}>
               <FileSpreadsheet className="w-3.5 h-3.5" aria-hidden="true" /> Excel
             </Button>
-            <Button size="sm" onClick={openCreate}>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={selectedProductIds.length === 0}
+              onClick={() => openBarcodeLabels(products.filter((product) => selectedProductIds.includes(product.id)))}
+            >
+              <Barcode className="w-3.5 h-3.5" aria-hidden="true" /> Print Labels ({selectedProductIds.length})
+            </Button>
+            <Button size="sm" onClick={() => openCreate()}>
               <Plus className="w-4 h-4" aria-hidden="true" /> Add Product
             </Button>
           </>
@@ -397,6 +559,15 @@ export function ProductsModule() {
           <label className="flex items-center gap-2 text-xs font-medium min-h-9.5 cursor-pointer">
             <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} className="accent-[#111111]" />
             Include Archived Products
+          </label>
+          <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
+            <input
+              type="checkbox"
+              checked={products.length > 0 && products.every((product) => selectedProductIds.includes(product.id))}
+              onChange={(event) => setSelectedProductIds(event.target.checked ? products.map((product) => product.id) : [])}
+              className="accent-[#111111]"
+            />
+            Select all products on this page
           </label>
         </div>
       </Card>
@@ -423,7 +594,37 @@ export function ProductsModule() {
               <input id="pf-sku" className={inputClass} value={sku} onChange={(e) => setSku(e.target.value)} />
             </Field>
             <Field label="Barcode" htmlFor="pf-barcode">
-              <input id="pf-barcode" className={inputClass} value={barcode} onChange={(e) => setBarcode(e.target.value)} />
+              <div className="flex gap-2">
+                <input id="pf-barcode" className={inputClass} value={barcode} onChange={(e) => { setBarcode(e.target.value); setBarcodeGeneratedAt(null); }} />
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => {
+                    setBarcode(generateBarcodeValue(barcodeType));
+                    setBarcodeGeneratedAt(new Date().toISOString());
+                  }}
+                >
+                  <Barcode className="w-3.5 h-3.5" aria-hidden="true" /> Generate
+                </Button>
+              </div>
+            </Field>
+            <Field label="Barcode Format" htmlFor="pf-barcode-type" hint="Generated EAN-13 codes are for internal store use; enter a supplier-assigned EAN manually when needed.">
+              <select
+                id="pf-barcode-type"
+                className={inputClass}
+                value={barcodeType}
+                onChange={(event) => {
+                  const nextType = event.target.value as BarcodeType;
+                  setBarcodeType(nextType);
+                  if (barcode && !isValidBarcode(barcode, nextType)) {
+                    setBarcode(generateBarcodeValue(nextType));
+                    setBarcodeGeneratedAt(new Date().toISOString());
+                  }
+                }}
+              >
+                <option value="CODE128">Code 128</option>
+                <option value="EAN13">EAN-13</option>
+              </select>
             </Field>
             <Field label="Category" htmlFor="pf-cat">
               <select id="pf-cat" className={inputClass} value={categoryId} onChange={(e) => setCategoryId(e.target.value ? Number(e.target.value) : '')}>
@@ -486,6 +687,17 @@ export function ProductsModule() {
             </Field>
           </div>
 
+          <div className="rounded-lg border border-[#E5E7EB] bg-white p-3">
+            <div className="mb-2 flex items-center justify-between">
+              <span className="text-xs font-semibold text-[#111111]">Barcode Preview</span>
+              {barcodeGeneratedAt && <span className="text-[11px] text-[#6B7280]">Generated {new Date(barcodeGeneratedAt).toLocaleString()}</span>}
+            </div>
+            {barcode && isValidBarcode(barcode.trim(), barcodeType)
+              ? <svg ref={barcodePreviewRef} className="mx-auto max-h-20 max-w-full" role="img" aria-label={`${barcodeType} barcode ${barcode}`} />
+              : <p className="m-0 text-xs text-[#B91C1C]" role="alert">Enter a valid {barcodeType === 'EAN13' ? 'EAN-13 barcode with a valid check digit' : 'Code 128 value'} to see the barcode preview.</p>}
+            {barcode && isValidBarcode(barcode.trim(), barcodeType) && barcodePreviewError && <p className="m-0 text-xs text-[#B91C1C]" role="alert">{barcodePreviewError}</p>}
+          </div>
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <Field label="Description" htmlFor="pf-desc">
               <textarea id="pf-desc" rows={2} className={inputClass} value={description} onChange={(e) => setDescription(e.target.value)} />
@@ -525,6 +737,40 @@ export function ProductsModule() {
             </div>
           </div>
         </form>
+      </ModalDialog>
+
+      <ModalDialog open={labelModalOpen} onClose={() => setLabelModalOpen(false)} title="Barcode Label Preview" size="wide"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setLabelModalOpen(false)}>Close</Button>
+            <Button variant="secondary" onClick={exportBarcodeLabelsPdf}><Download className="w-3.5 h-3.5" aria-hidden="true" /> Save PDF</Button>
+            <Button onClick={printBarcodeLabels}><Printer className="w-3.5 h-3.5" aria-hidden="true" /> Print Labels</Button>
+          </>
+        }>
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <Field label="Label layout" htmlFor="barcode-label-size">
+            <select id="barcode-label-size" className={inputClass} value={labelSize} onChange={(event) => setLabelSize(event.target.value as BarcodeLabelSize)}>
+              <option value="50x25">50 × 25 mm</option>
+              <option value="40x30">40 × 30 mm</option>
+              <option value="A4">A4 label sheet</option>
+            </select>
+          </Field>
+          <Field label="Copies per product" htmlFor="barcode-label-copies">
+            <input id="barcode-label-copies" type="number" min="1" max={Math.max(1, Math.floor(500 / labelProducts.length))} className={inputClass} value={labelCopies} onChange={(event) => setLabelCopies(event.target.value)} />
+          </Field>
+          <label className="flex items-center gap-2 self-end pb-2 text-xs font-medium">
+            <input type="checkbox" checked={labelIncludeBusiness} onChange={(event) => setLabelIncludeBusiness(event.target.checked)} />
+            Business name
+          </label>
+          <label className="flex items-center gap-2 self-end pb-2 text-xs font-medium">
+            <input type="checkbox" checked={labelIncludePrice} onChange={(event) => setLabelIncludePrice(event.target.checked)} />
+            Selling price
+          </label>
+        </div>
+        <div className="mt-4 overflow-hidden rounded border border-[#D1D5DB] bg-[#F3F4F6]">
+          <iframe title="Barcode label print preview" srcDoc={labelPreviewHtml} className="h-105 w-full bg-white" sandbox="" />
+        </div>
+        <p className="mb-0 mt-2 text-[11px] text-[#6B7280]">Preview is limited to 500 labels per print job. Check printer scaling is set to 100% for accurate label sizing.</p>
       </ModalDialog>
     </div>
   );

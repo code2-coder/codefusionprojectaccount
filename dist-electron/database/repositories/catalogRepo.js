@@ -18,6 +18,7 @@ exports.saveUnit = saveUnit;
 exports.createStockAdjustment = createStockAdjustment;
 exports.listStockAdjustments = listStockAdjustments;
 exports.listStockMovements = listStockMovements;
+const node_crypto_1 = require("node:crypto");
 const errors_1 = require("../errors");
 const helpers_1 = require("./helpers");
 function mapProductRow(r) {
@@ -27,6 +28,8 @@ function mapProductRow(r) {
         name: String(r.name),
         sku: String(r.sku ?? ''),
         barcode: String(r.barcode ?? ''),
+        barcodeType: r.barcode_type === 'EAN13' ? 'EAN13' : 'CODE128',
+        barcodeGeneratedAt: r.barcode_generated_at == null ? null : String(r.barcode_generated_at),
         categoryId: r.category_id != null ? Number(r.category_id) : null,
         categoryName: r.category_name ?? null,
         brandId: r.brand_id != null ? Number(r.brand_id) : null,
@@ -124,10 +127,45 @@ function findProductByBarcodeOrSku(db, businessId, code) {
      LEFT JOIN categories c ON c.id = p.category_id
      LEFT JOIN brands b ON b.id = p.brand_id
      LEFT JOIN units u ON u.id = p.unit_id
-     WHERE p.business_id = ? AND p.is_archived = 0 AND p.is_active = 1
-       AND (p.barcode = ? OR p.sku = ?)
-     LIMIT 1`, businessId, clean, clean);
+     WHERE p.business_id = ? AND (p.barcode = ? OR p.sku = ?)
+     ORDER BY CASE
+       WHEN p.is_archived = 0 AND p.is_active = 1 AND p.barcode = ? THEN 0
+       WHEN p.is_archived = 0 AND p.is_active = 1 THEN 1
+       WHEN p.barcode = ? THEN 2
+       ELSE 3
+     END
+     LIMIT 1`, businessId, clean, clean, clean, clean);
     return row ? mapProductRow(row) : null;
+}
+function isValidEan13(value) {
+    if (!/^\d{13}$/.test(value))
+        return false;
+    const checksum = value
+        .slice(0, 12)
+        .split('')
+        .reduce((sum, digit, index) => sum + Number(digit) * (index % 2 === 0 ? 1 : 3), 0);
+    return (10 - (checksum % 10)) % 10 === Number(value[12]);
+}
+function assertValidBarcode(value, type) {
+    if (!value)
+        return;
+    if (type === 'EAN13' && !isValidEan13(value)) {
+        throw new errors_1.AppError('VALIDATION_ERROR', 'EAN-13 barcodes must contain 13 digits with a valid check digit.');
+    }
+    if (type === 'CODE128' && !/^[\x20-\x7e]{1,80}$/.test(value)) {
+        throw new errors_1.AppError('VALIDATION_ERROR', 'Code 128 barcodes must contain 1 to 80 printable ASCII characters.');
+    }
+}
+function generateUniqueBarcode(db, businessId) {
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+        const candidate = (BigInt(`0x${(0, node_crypto_1.randomBytes)(8).toString('hex')}`) % 10000000000000n)
+            .toString()
+            .padStart(13, '0');
+        const existing = db.get(`SELECT id FROM products WHERE business_id = ? AND barcode = ? AND is_archived = 0 LIMIT 1`, businessId, candidate);
+        if (!existing)
+            return candidate;
+    }
+    throw new errors_1.AppError('INTERNAL_ERROR', 'Unable to generate a unique barcode. Please try again.');
 }
 function createProduct(db, actor, input) {
     if (!input.name.trim()) {
@@ -148,20 +186,26 @@ function createProduct(db, actor, input) {
         throw new errors_1.AppError('VALIDATION_ERROR', 'HSN/SAC must contain 4 to 8 digits.');
     }
     const now = new Date().toISOString();
-    if (input.barcode?.trim()) {
-        const dup = db.get(`SELECT id FROM products WHERE business_id = ? AND barcode = ? AND is_archived = 0`, input.businessId, input.barcode.trim());
+    const barcodeType = input.barcodeType ?? 'CODE128';
+    const barcode = (input.barcode ?? '').trim() || generateUniqueBarcode(db, input.businessId);
+    const barcodeGeneratedAt = input.barcode?.trim()
+        ? (input.barcodeGeneratedAt ? now : null)
+        : now;
+    assertValidBarcode(barcode, barcodeType);
+    if (barcode) {
+        const dup = db.get(`SELECT id FROM products WHERE business_id = ? AND barcode = ? AND is_archived = 0`, input.businessId, barcode);
         if (dup) {
-            throw new errors_1.AppError('VALIDATION_ERROR', `Barcode "${input.barcode.trim()}" is already assigned to another active product.`);
+            throw new errors_1.AppError('VALIDATION_ERROR', `Barcode "${barcode}" is already assigned to another active product.`);
         }
     }
     return db.transaction(() => {
         const res = db.run(`INSERT INTO products (
-        business_id, name, sku, barcode, category_id, brand_id, unit_id,
+        business_id, name, sku, barcode, barcode_type, barcode_generated_at, category_id, brand_id, unit_id,
         purchase_price_paise, selling_price_paise, wholesale_price_paise, avg_cost_paise,
         opening_stock_milli, min_stock_milli, current_stock_milli, description, image_path,
         warranty_months, service_details, hsn_sac, gst_rate_basis_points,
         is_active, is_archived, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`, input.businessId, input.name.trim(), (input.sku ?? '').trim(), (input.barcode ?? '').trim(), input.categoryId ?? null, input.brandId ?? null, input.unitId ?? null, purchasePrice, sellingPrice, wholesalePrice, purchasePrice, openingStock, minStock, (input.description ?? '').trim(), (input.imagePath ?? '').trim(), warrantyMonths, (input.serviceDetails ?? '').trim(), hsnSac, gstRateBasisPoints, input.isActive === false ? 0 : 1, now, now);
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`, input.businessId, input.name.trim(), (input.sku ?? '').trim(), barcode, barcodeType, barcodeGeneratedAt, input.categoryId ?? null, input.brandId ?? null, input.unitId ?? null, purchasePrice, sellingPrice, wholesalePrice, purchasePrice, openingStock, minStock, (input.description ?? '').trim(), (input.imagePath ?? '').trim(), warrantyMonths, (input.serviceDetails ?? '').trim(), hsnSac, gstRateBasisPoints, input.isActive === false ? 0 : 1, now, now);
         if (openingStock > 0) {
             (0, helpers_1.recordStockMovement)(db, {
                 businessId: input.businessId,
@@ -195,10 +239,16 @@ function updateProduct(db, actor, input) {
         throw new errors_1.AppError('VALIDATION_ERROR', 'Product name is required.');
     }
     const existing = getProductById(db, input.businessId, input.id);
-    if (input.barcode?.trim()) {
-        const dup = db.get(`SELECT id FROM products WHERE business_id = ? AND barcode = ? AND id != ? AND is_archived = 0`, input.businessId, input.barcode.trim(), input.id);
+    const barcode = (input.barcode ?? '').trim();
+    const barcodeType = input.barcodeType ?? existing.barcodeType;
+    assertValidBarcode(barcode, barcodeType);
+    const barcodeGeneratedAt = barcode !== existing.barcode
+        ? (input.barcodeGeneratedAt ? new Date().toISOString() : null)
+        : existing.barcodeGeneratedAt;
+    if (barcode) {
+        const dup = db.get(`SELECT id FROM products WHERE business_id = ? AND barcode = ? AND id != ? AND is_archived = 0`, input.businessId, barcode, input.id);
         if (dup) {
-            throw new errors_1.AppError('VALIDATION_ERROR', `Barcode "${input.barcode.trim()}" is already used by another active product.`);
+            throw new errors_1.AppError('VALIDATION_ERROR', `Barcode "${barcode}" is already used by another active product.`);
         }
     }
     const now = new Date().toISOString();
@@ -218,12 +268,12 @@ function updateProduct(db, actor, input) {
     const stockTarget = input.openingStockMilli == null ? null : Math.max(0, Math.round(input.openingStockMilli));
     db.transaction(() => {
         db.run(`UPDATE products SET
-         name = ?, sku = ?, barcode = ?, category_id = ?, brand_id = ?, unit_id = ?,
+         name = ?, sku = ?, barcode = ?, barcode_type = ?, barcode_generated_at = ?, category_id = ?, brand_id = ?, unit_id = ?,
          purchase_price_paise = ?, selling_price_paise = ?, wholesale_price_paise = ?,
          avg_cost_paise = CASE WHEN avg_cost_paise = 0 THEN ? ELSE avg_cost_paise END,
          min_stock_milli = ?, description = ?, image_path = ?, warranty_months = ?,
          service_details = ?, hsn_sac = ?, gst_rate_basis_points = ?, is_active = ?, updated_at = ?
-       WHERE id = ? AND business_id = ?`, input.name.trim(), (input.sku ?? '').trim(), (input.barcode ?? '').trim(), input.categoryId ?? null, input.brandId ?? null, input.unitId ?? null, purchasePrice, sellingPrice, wholesalePrice, purchasePrice, minStock, (input.description ?? '').trim(), (input.imagePath ?? '').trim(), warrantyMonths, (input.serviceDetails ?? '').trim(), hsnSac, gstRateBasisPoints, input.isActive === false ? 0 : 1, now, existing.id, input.businessId);
+       WHERE id = ? AND business_id = ?`, input.name.trim(), (input.sku ?? '').trim(), barcode, barcodeType, barcodeGeneratedAt, input.categoryId ?? null, input.brandId ?? null, input.unitId ?? null, purchasePrice, sellingPrice, wholesalePrice, purchasePrice, minStock, (input.description ?? '').trim(), (input.imagePath ?? '').trim(), warrantyMonths, (input.serviceDetails ?? '').trim(), hsnSac, gstRateBasisPoints, input.isActive === false ? 0 : 1, now, existing.id, input.businessId);
         if (stockTarget != null && stockTarget !== existing.currentStockMilli) {
             const adjNumber = (0, helpers_1.allocateNextNumber)(db, input.businessId, 'stock_adjustment');
             const adjRes = db.run(`INSERT INTO stock_adjustments (

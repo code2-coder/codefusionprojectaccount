@@ -198,6 +198,8 @@ CREATE TABLE IF NOT EXISTS products (
   name TEXT NOT NULL,
   sku TEXT NOT NULL DEFAULT '',
   barcode TEXT NOT NULL DEFAULT '',
+  barcode_type TEXT NOT NULL DEFAULT 'CODE128' CHECK(barcode_type IN ('CODE128', 'EAN13')),
+  barcode_generated_at TEXT,
   category_id INTEGER REFERENCES categories(id) ON DELETE SET NULL,
   brand_id INTEGER REFERENCES brands(id) ON DELETE SET NULL,
   unit_id INTEGER REFERENCES units(id) ON DELETE SET NULL,
@@ -825,6 +827,28 @@ CREATE TABLE IF NOT EXISTS backup_history (
 CREATE INDEX IF NOT EXISTS idx_products_business_name ON products(business_id, name);
 CREATE INDEX IF NOT EXISTS idx_products_business_sku ON products(business_id, sku);
 CREATE INDEX IF NOT EXISTS idx_products_business_barcode ON products(business_id, barcode);
+CREATE TRIGGER IF NOT EXISTS trg_products_barcode_unique_insert
+BEFORE INSERT ON products
+WHEN NEW.barcode <> '' AND NEW.is_archived = 0
+  AND EXISTS (
+    SELECT 1 FROM products
+    WHERE business_id = NEW.business_id AND barcode = NEW.barcode AND is_archived = 0
+  )
+BEGIN
+  SELECT RAISE(ABORT, 'Barcode is already assigned to another product.');
+END;
+CREATE TRIGGER IF NOT EXISTS trg_products_barcode_unique_update
+BEFORE UPDATE OF business_id, barcode, is_archived ON products
+WHEN NEW.barcode <> '' AND NEW.is_archived = 0
+  AND (NEW.barcode <> OLD.barcode OR NEW.business_id <> OLD.business_id OR NEW.is_archived <> OLD.is_archived)
+  AND EXISTS (
+    SELECT 1 FROM products
+    WHERE business_id = NEW.business_id AND barcode = NEW.barcode
+      AND is_archived = 0 AND id <> NEW.id
+  )
+BEGIN
+  SELECT RAISE(ABORT, 'Barcode is already assigned to another product.');
+END;
 CREATE INDEX IF NOT EXISTS idx_products_business_cat ON products(business_id, category_id, is_archived);
 CREATE INDEX IF NOT EXISTS idx_customers_business_name ON customers(business_id, name);
 CREATE INDEX IF NOT EXISTS idx_customers_business_phone ON customers(business_id, phone);

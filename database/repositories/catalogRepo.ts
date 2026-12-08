@@ -1,7 +1,9 @@
+import { randomBytes } from 'node:crypto';
 import type { DbClient } from '../connection';
 import { AppError } from '../errors';
 import { allocateNextNumber, recordStockMovement, writeAuditLog } from './helpers';
 import type {
+  BarcodeType,
   BrandRecord,
   CategoryRecord,
   ProductRecord,
@@ -16,6 +18,8 @@ function mapProductRow(r: Record<string, unknown>): ProductRecord {
     name: String(r.name),
     sku: String(r.sku ?? ''),
     barcode: String(r.barcode ?? ''),
+    barcodeType: r.barcode_type === 'EAN13' ? 'EAN13' : 'CODE128',
+    barcodeGeneratedAt: r.barcode_generated_at == null ? null : String(r.barcode_generated_at),
     categoryId: r.category_id != null ? Number(r.category_id) : null,
     categoryName: (r.category_name as string | null) ?? null,
     brandId: r.brand_id != null ? Number(r.brand_id) : null,
@@ -147,10 +151,17 @@ export function findProductByBarcodeOrSku(
      LEFT JOIN categories c ON c.id = p.category_id
      LEFT JOIN brands b ON b.id = p.brand_id
      LEFT JOIN units u ON u.id = p.unit_id
-     WHERE p.business_id = ? AND p.is_archived = 0 AND p.is_active = 1
-       AND (p.barcode = ? OR p.sku = ?)
+     WHERE p.business_id = ? AND (p.barcode = ? OR p.sku = ?)
+     ORDER BY CASE
+       WHEN p.is_archived = 0 AND p.is_active = 1 AND p.barcode = ? THEN 0
+       WHEN p.is_archived = 0 AND p.is_active = 1 THEN 1
+       WHEN p.barcode = ? THEN 2
+       ELSE 3
+     END
      LIMIT 1`,
     businessId,
+    clean,
+    clean,
     clean,
     clean
   );
@@ -164,6 +175,8 @@ export interface ProductUpsertInput {
   name: string;
   sku?: string;
   barcode?: string;
+  barcodeType?: BarcodeType;
+  barcodeGeneratedAt?: string | null;
   categoryId?: number | null;
   brandId?: number | null;
   unitId?: number | null;
@@ -179,6 +192,40 @@ export interface ProductUpsertInput {
   hsnSac?: string;
   gstRateBasisPoints?: number;
   isActive?: boolean;
+}
+
+function isValidEan13(value: string): boolean {
+  if (!/^\d{13}$/.test(value)) return false;
+  const checksum = value
+    .slice(0, 12)
+    .split('')
+    .reduce((sum, digit, index) => sum + Number(digit) * (index % 2 === 0 ? 1 : 3), 0);
+  return (10 - (checksum % 10)) % 10 === Number(value[12]);
+}
+
+function assertValidBarcode(value: string, type: BarcodeType): void {
+  if (!value) return;
+  if (type === 'EAN13' && !isValidEan13(value)) {
+    throw new AppError('VALIDATION_ERROR', 'EAN-13 barcodes must contain 13 digits with a valid check digit.');
+  }
+  if (type === 'CODE128' && !/^[\x20-\x7e]{1,80}$/.test(value)) {
+    throw new AppError('VALIDATION_ERROR', 'Code 128 barcodes must contain 1 to 80 printable ASCII characters.');
+  }
+}
+
+function generateUniqueBarcode(db: DbClient, businessId: number): string {
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const candidate = (BigInt(`0x${randomBytes(8).toString('hex')}`) % 10000000000000n)
+      .toString()
+      .padStart(13, '0');
+    const existing = db.get<{ id: number }>(
+      `SELECT id FROM products WHERE business_id = ? AND barcode = ? AND is_archived = 0 LIMIT 1`,
+      businessId,
+      candidate
+    );
+    if (!existing) return candidate;
+  }
+  throw new AppError('INTERNAL_ERROR', 'Unable to generate a unique barcode. Please try again.');
 }
 
 export function createProduct(
@@ -204,31 +251,39 @@ export function createProduct(
     throw new AppError('VALIDATION_ERROR', 'HSN/SAC must contain 4 to 8 digits.');
   }
   const now = new Date().toISOString();
+  const barcodeType = input.barcodeType ?? 'CODE128';
+  const barcode = (input.barcode ?? '').trim() || generateUniqueBarcode(db, input.businessId);
+  const barcodeGeneratedAt = input.barcode?.trim()
+    ? (input.barcodeGeneratedAt ? now : null)
+    : now;
+  assertValidBarcode(barcode, barcodeType);
 
-  if (input.barcode?.trim()) {
+  if (barcode) {
     const dup = db.get<{ id: number }>(
       `SELECT id FROM products WHERE business_id = ? AND barcode = ? AND is_archived = 0`,
       input.businessId,
-      input.barcode.trim()
+      barcode
     );
     if (dup) {
-      throw new AppError('VALIDATION_ERROR', `Barcode "${input.barcode.trim()}" is already assigned to another active product.`);
+      throw new AppError('VALIDATION_ERROR', `Barcode "${barcode}" is already assigned to another active product.`);
     }
   }
 
   return db.transaction(() => {
     const res = db.run(
       `INSERT INTO products (
-        business_id, name, sku, barcode, category_id, brand_id, unit_id,
+        business_id, name, sku, barcode, barcode_type, barcode_generated_at, category_id, brand_id, unit_id,
         purchase_price_paise, selling_price_paise, wholesale_price_paise, avg_cost_paise,
         opening_stock_milli, min_stock_milli, current_stock_milli, description, image_path,
         warranty_months, service_details, hsn_sac, gst_rate_basis_points,
         is_active, is_archived, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
       input.businessId,
       input.name.trim(),
       (input.sku ?? '').trim(),
-      (input.barcode ?? '').trim(),
+      barcode,
+      barcodeType,
+      barcodeGeneratedAt,
       input.categoryId ?? null,
       input.brandId ?? null,
       input.unitId ?? null,
@@ -289,15 +344,21 @@ export function updateProduct(
     throw new AppError('VALIDATION_ERROR', 'Product name is required.');
   }
   const existing = getProductById(db, input.businessId, input.id);
-  if (input.barcode?.trim()) {
+  const barcode = (input.barcode ?? '').trim();
+  const barcodeType = input.barcodeType ?? existing.barcodeType;
+  assertValidBarcode(barcode, barcodeType);
+  const barcodeGeneratedAt = barcode !== existing.barcode
+    ? (input.barcodeGeneratedAt ? new Date().toISOString() : null)
+    : existing.barcodeGeneratedAt;
+  if (barcode) {
     const dup = db.get<{ id: number }>(
       `SELECT id FROM products WHERE business_id = ? AND barcode = ? AND id != ? AND is_archived = 0`,
       input.businessId,
-      input.barcode.trim(),
+      barcode,
       input.id
     );
     if (dup) {
-      throw new AppError('VALIDATION_ERROR', `Barcode "${input.barcode.trim()}" is already used by another active product.`);
+      throw new AppError('VALIDATION_ERROR', `Barcode "${barcode}" is already used by another active product.`);
     }
   }
 
@@ -321,7 +382,7 @@ export function updateProduct(
   db.transaction(() => {
     db.run(
       `UPDATE products SET
-         name = ?, sku = ?, barcode = ?, category_id = ?, brand_id = ?, unit_id = ?,
+         name = ?, sku = ?, barcode = ?, barcode_type = ?, barcode_generated_at = ?, category_id = ?, brand_id = ?, unit_id = ?,
          purchase_price_paise = ?, selling_price_paise = ?, wholesale_price_paise = ?,
          avg_cost_paise = CASE WHEN avg_cost_paise = 0 THEN ? ELSE avg_cost_paise END,
          min_stock_milli = ?, description = ?, image_path = ?, warranty_months = ?,
@@ -329,7 +390,9 @@ export function updateProduct(
        WHERE id = ? AND business_id = ?`,
       input.name.trim(),
       (input.sku ?? '').trim(),
-      (input.barcode ?? '').trim(),
+      barcode,
+      barcodeType,
+      barcodeGeneratedAt,
       input.categoryId ?? null,
       input.brandId ?? null,
       input.unitId ?? null,
