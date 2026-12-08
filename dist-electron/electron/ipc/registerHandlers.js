@@ -114,10 +114,18 @@ function registerAllIpcHandlers(ctx, getMainWindow) {
         let activeBusiness = null;
         let businesses = [];
         let branches = [];
+        let defaultPrintableTemplate = null;
         if (setupComplete) {
             businesses = settingsBackupRepo.listBusinesses(ctx.db);
             activeBusiness = settingsBackupRepo.getBusinessProfile(ctx.db, ctx.activeBusinessId);
             branches = settingsBackupRepo.listBranches(ctx.db, ctx.activeBusinessId);
+            if (ctx.currentSession) {
+                const templates = settingsBackupRepo.listDocumentTemplates(ctx.db, ctx.activeBusinessId);
+                defaultPrintableTemplate =
+                    templates.find((template) => template.docType === 'cash_bill' && template.isDefault) ??
+                        templates.find((template) => template.docType === 'cash_bill') ??
+                        null;
+            }
         }
         return {
             appVersion: electron_1.app.getVersion() || '1.0.0',
@@ -125,6 +133,7 @@ function registerAllIpcHandlers(ctx, getMainWindow) {
             session: ctx.currentSession,
             activeBusinessId: ctx.activeBusinessId,
             activeBusiness,
+            defaultPrintableTemplate,
             businesses,
             branches,
             defaultLogoDataUri: defaultLogo,

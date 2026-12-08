@@ -1,5 +1,6 @@
 import { BrowserWindow, dialog, shell } from 'electron';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import type { PaperSize } from '../shared/types';
 import { AppError } from '../../database/errors';
@@ -46,22 +47,30 @@ function getPaperDimensionsMicrons(paperSize: PaperSize, customWidthMm = 80, cus
   }
 }
 
-async function createHiddenPrintWindow(html: string): Promise<BrowserWindow> {
-  const win = new BrowserWindow({
-    show: false,
-    width: 900,
-    height: 1100,
-    webPreferences: {
-      sandbox: true,
-      contextIsolation: true,
-      nodeIntegration: false,
-      javascript: false,
-    },
-  });
-
-  const encoded = `data:text/html;charset=utf-8,${encodeURIComponent(html)}`;
-  await win.loadURL(encoded);
-  return win;
+async function createHiddenPrintWindow(html: string): Promise<{ window: BrowserWindow; tempDir: string }> {
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'onclick-print-'));
+  let win: BrowserWindow | null = null;
+  try {
+    const htmlPath = path.join(tempDir, 'document.html');
+    fs.writeFileSync(htmlPath, html, 'utf8');
+    win = new BrowserWindow({
+      show: false,
+      width: 900,
+      height: 1100,
+      webPreferences: {
+        sandbox: true,
+        contextIsolation: true,
+        nodeIntegration: false,
+        javascript: false,
+      },
+    });
+    await win.loadFile(htmlPath);
+    return { window: win, tempDir };
+  } catch (err) {
+    if (win && !win.isDestroyed()) win.destroy();
+    fs.rmSync(tempDir, { recursive: true, force: true });
+    throw err;
+  }
 }
 
 export async function listSystemPrinters(mainWin: BrowserWindow | null) {
@@ -95,8 +104,11 @@ export async function printHtmlDocument(
   }
 ): Promise<{ ok: boolean }> {
   let win: BrowserWindow | null = null;
+  let tempDir: string | null = null;
   try {
-    win = await createHiddenPrintWindow(html);
+    const printWindow = await createHiddenPrintWindow(html);
+    win = printWindow.window;
+    tempDir = printWindow.tempDir;
     const dims = getPaperDimensionsMicrons(
       options.paperSize ?? 'A4',
       options.customWidthMm,
@@ -144,6 +156,7 @@ export async function printHtmlDocument(
     );
   } finally {
     if (win && !win.isDestroyed()) win.destroy();
+    if (tempDir) fs.rmSync(tempDir, { recursive: true, force: true });
   }
 }
 
@@ -174,8 +187,11 @@ export async function exportHtmlToPdf(
   }
 
   let win: BrowserWindow | null = null;
+  let tempDir: string | null = null;
   try {
-    win = await createHiddenPrintWindow(html);
+    const printWindow = await createHiddenPrintWindow(html);
+    win = printWindow.window;
+    tempDir = printWindow.tempDir;
     const dims = getPaperDimensionsMicrons(
       options.paperSize ?? 'A4',
       options.customWidthMm,
@@ -189,19 +205,29 @@ export async function exportHtmlToPdf(
       printBackground: true,
       pageSize: pdfSize,
       landscape,
-      margins: { top: 0.2, bottom: 0.2, left: 0.2, right: 0.2 },
+      preferCSSPageSize: true,
     });
-    fs.mkdirSync(path.dirname(savePath), { recursive: true });
-    fs.writeFileSync(savePath, pdfBuffer);
+    try {
+      fs.mkdirSync(path.dirname(savePath), { recursive: true });
+      fs.writeFileSync(savePath, pdfBuffer);
+    } catch (err) {
+      throw new AppError(
+        'PRINTER_ERROR',
+        'Failed to save PDF file. Choose a folder where you have write permission.',
+        err instanceof Error ? err.message : String(err)
+      );
+    }
     return { filePath: savePath };
   } catch (err) {
+    if (err instanceof AppError) throw err;
     throw new AppError(
       'PRINTER_ERROR',
-      'Failed to export PDF file. Ensure you have write permission to the selected folder.',
+      'Failed to generate the PDF document. Please try again.',
       err instanceof Error ? err.message : String(err)
     );
   } finally {
     if (win && !win.isDestroyed()) win.destroy();
+    if (tempDir) fs.rmSync(tempDir, { recursive: true, force: true });
   }
 }
 

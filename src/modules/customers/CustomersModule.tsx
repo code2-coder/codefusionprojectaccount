@@ -3,7 +3,7 @@ import { Archive, ArchiveRestore, Download, Edit3, Eye, FileSpreadsheet, Plus, P
 import { api } from '../../services/api';
 import { useApp } from '../../stores/AppContext';
 import { formatCurrency, formatDateTimeIST, fromPaise, toPaise } from '@shared/calculations';
-import { buildGenericDocumentHtml } from '../../utils/printTemplates';
+import { buildGenericDocumentHtml, getPrintPageOptions } from '../../utils/printTemplates';
 import {
   Button,
   Card,
@@ -132,7 +132,7 @@ function CustomerAddressFields({
 }
 
 export function CustomersModule() {
-  const { activeBusiness, customLogoDataUri, defaultLogoDataUri, refreshTick, session, can, confirm, navigate, notify } = useApp();
+  const { activeBusiness, defaultPrintableTemplate, customLogoDataUri, defaultLogoDataUri, refreshTick, session, can, confirm, navigate, notify } = useApp();
   const [customers, setCustomers] = useState<CustomerRecord[]>([]);
   const [total, setTotal] = useState(0);
   const [summary, setSummary] = useState({
@@ -397,6 +397,7 @@ export function CustomersModule() {
       ],
       business: activeBusiness,
       logoDataUri: customLogoDataUri || defaultLogoDataUri,
+      template: defaultPrintableTemplate,
       headers: ['Date', 'Type', 'Ref No', 'Debit (+)', 'Credit (-)', 'Balance'],
       rows: ledger.map((l: any) => [
         formatDateTimeIST(l.entry_date, { dateOnly: true }),
@@ -482,6 +483,7 @@ export function CustomersModule() {
         partyDetails: [`Customers: ${rows.length}`],
         business: activeBusiness,
         logoDataUri: customLogoDataUri || defaultLogoDataUri,
+        template: defaultPrintableTemplate,
         headers: ['Customer ID', 'Customer', 'Type', 'Mobile', 'Email', 'City', 'Outstanding', 'Status'],
         rows: rows.map((customer) => [
           `CUST-${String(customer.id).padStart(5, '0')}`,
@@ -494,7 +496,7 @@ export function CustomersModule() {
           customer.isActive ? 'Active' : 'Inactive',
         ]),
       });
-      await api.printDocument(html, { paperSize: 'A4' });
+      await api.printDocument(html, getPrintPageOptions(defaultPrintableTemplate));
     } catch (err) {
       notify('error', 'Print Failed', err instanceof Error ? err.message : 'Unable to print customer list.');
     }
@@ -509,6 +511,7 @@ export function CustomersModule() {
       partyDetails: [customer.name, customer.phone, customer.email],
       business: activeBusiness,
       logoDataUri: customLogoDataUri || defaultLogoDataUri,
+      template: defaultPrintableTemplate,
       headers: ['Receipt', 'Method', 'Reference', 'Amount', 'Notes'],
       rows: [[
         `RCPT-${String(payment.id).padStart(5, '0')}`,
@@ -518,13 +521,15 @@ export function CustomersModule() {
         String(payment.notes || '—'),
       ]],
       summaryLines: [{ label: 'Received', value: formatCurrency(Number(payment.amount_paise), currency), bold: true }],
-      paperSize: 'A5',
     });
     try {
       if (exportPdf) {
-        await api.exportPdf(html, { paperSize: 'A5', suggestedFilename: `receipt-${payment.id}.pdf` });
+        await api.exportPdf(html, {
+          suggestedFilename: `receipt-${payment.id}.pdf`,
+          ...getPrintPageOptions(defaultPrintableTemplate),
+        });
       } else {
-        await api.printDocument(html, { paperSize: 'A5' });
+        await api.printDocument(html, getPrintPageOptions(defaultPrintableTemplate));
       }
     } catch (err) {
       notify('error', exportPdf ? 'Receipt Export Failed' : 'Receipt Print Failed', err instanceof Error ? err.message : 'Unable to generate receipt.');
@@ -900,10 +905,13 @@ export function CustomersModule() {
         footer={
           details && (
             <>
-              <Button variant="secondary" onClick={() => api.exportPdf(buildStatementHtml(), { suggestedFilename: `statement-${details.customer.name}.pdf`, paperSize: 'A4' })}>
+              <Button variant="secondary" onClick={() => api.exportPdf(buildStatementHtml(), {
+                suggestedFilename: `statement-${details.customer.name}.pdf`,
+                ...getPrintPageOptions(defaultPrintableTemplate),
+              })}>
                 <Download className="w-3.5 h-3.5" aria-hidden="true" /> Export Statement PDF
               </Button>
-              <Button onClick={() => api.printDocument(buildStatementHtml(), { paperSize: 'A4' })}>
+              <Button onClick={() => api.printDocument(buildStatementHtml(), getPrintPageOptions(defaultPrintableTemplate))}>
                 <Printer className="w-3.5 h-3.5" aria-hidden="true" /> Print Statement
               </Button>
             </>

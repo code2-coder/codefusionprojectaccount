@@ -3,7 +3,7 @@ import { Download, Edit3, Eye, FileSpreadsheet, Plus, Printer, Wallet } from 'lu
 import { api, ClientApiError } from '../../services/api';
 import { useApp } from '../../stores/AppContext';
 import { formatCurrency, formatDateTimeIST, fromPaise, toPaise } from '@shared/calculations';
-import { buildGenericDocumentHtml } from '../../utils/printTemplates';
+import { buildGenericDocumentHtml, getPrintPageOptions } from '../../utils/printTemplates';
 import {
   Button,
   Card,
@@ -29,7 +29,7 @@ function parseOpeningBalancePaise(value: string): number | null {
 }
 
 export function SuppliersModule() {
-  const { activeBusiness, customLogoDataUri, defaultLogoDataUri, refreshTick, notify } = useApp();
+  const { activeBusiness, defaultPrintableTemplate, customLogoDataUri, defaultLogoDataUri, refreshTick, notify } = useApp();
   const [suppliers, setSuppliers] = useState<SupplierRecord[]>([]);
   const [search, setSearch] = useState('');
   const [payableOnly, setPayableOnly] = useState(false);
@@ -179,6 +179,7 @@ export function SuppliersModule() {
       partyDetails: [s.name, s.contactPerson, s.phone, s.address],
       business: activeBusiness,
       logoDataUri: customLogoDataUri || defaultLogoDataUri,
+      template: defaultPrintableTemplate,
       headers: ['Date', 'Type', 'Ref No', 'Debit (Paid/Ret)', 'Credit (Purchase)', 'Payable Balance'],
       rows: details.ledger.map((l: any) => [
         formatDateTimeIST(l.entry_date, { dateOnly: true }),
@@ -382,10 +383,13 @@ export function SuppliersModule() {
         footer={
           details && (
             <>
-              <Button variant="secondary" onClick={() => api.exportPdf(buildStatementHtml(), { suggestedFilename: `supplier-${details.supplier.name}.pdf`, paperSize: 'A4' })}>
+              <Button variant="secondary" onClick={() => api.exportPdf(buildStatementHtml(), {
+                suggestedFilename: `supplier-${details.supplier.name}.pdf`,
+                ...getPrintPageOptions(defaultPrintableTemplate),
+              })}>
                 <Download className="w-3.5 h-3.5" aria-hidden="true" /> Export Statement PDF
               </Button>
-              <Button onClick={() => api.printDocument(buildStatementHtml(), { paperSize: 'A4' })}>
+              <Button onClick={() => api.printDocument(buildStatementHtml(), getPrintPageOptions(defaultPrintableTemplate))}>
                 <Printer className="w-3.5 h-3.5" aria-hidden="true" /> Print Statement
               </Button>
             </>

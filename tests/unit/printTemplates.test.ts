@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import type { BusinessProfile } from '../../electron/shared/types';
-import { buildGenericDocumentHtml, buildSaleInvoiceHtml, type PrintableSaleData } from '../../src/utils/printTemplates';
+import type { BusinessProfile, DocumentTemplateRecord } from '../../electron/shared/types';
+import { buildDefaultTemplateConfig } from '../../database/seed';
+import {
+  buildGenericDocumentHtml,
+  buildSaleInvoiceHtml,
+  getPrintPageOptions,
+  type PrintableSaleData,
+} from '../../src/utils/printTemplates';
 
 const business: BusinessProfile = {
   id: 1,
@@ -144,7 +150,7 @@ describe('Cash bill print template', () => {
     expect(savedInvoiceHtml).toContain('UPI ID:</strong> <span>codefusion@okaxis');
   });
 
-  it('renders bordered professional invoice details and a computer-generated notice', () => {
+  it('renders bordered professional invoice details without a computer-generated notice', () => {
     const bankBusiness: BusinessProfile = {
       ...business,
       bankAccountName: 'Demo Account Holder',
@@ -166,7 +172,28 @@ describe('Cash bill print template', () => {
     expect(html).toContain('Account Number:</strong>');
     expect(html).toContain('IFSC Code:</strong>');
     expect(html).toContain('UPI ID:</strong>');
-    expect(html).toContain('This is a Computer Generated TAX INVOICE');
+    expect(html).not.toContain('This is a Computer Generated TAX INVOICE');
+  });
+
+  it('omits the default Main Store label from invoices but keeps custom branch details', () => {
+    const defaultBranchHtml = buildSaleInvoiceHtml({
+      sale: {
+        ...sale,
+        invoice_snapshot: { branch: { name: 'Main Store', address: '1 Market Road', phone: '02012345678' } },
+      },
+      business,
+      logoDataUri: '',
+    });
+    expect(defaultBranchHtml).not.toContain('Main Store');
+    expect(defaultBranchHtml).toContain('1 Market Road');
+    expect(defaultBranchHtml).toContain('02012345678');
+
+    const customBranchHtml = buildSaleInvoiceHtml({
+      sale: { ...sale, invoice_snapshot: { branch: { name: 'Downtown Branch' } } },
+      business,
+      logoDataUri: '',
+    });
+    expect(customBranchHtml).toContain('Downtown Branch');
   });
 
   it('renders GST, HSN, bank and historical identity from the saved invoice snapshot', () => {
@@ -238,6 +265,45 @@ describe('Cash bill print template', () => {
 });
 
 describe('Full-page quotation print template', () => {
+  it('uses the default cash-bill template for legible 58mm printable documents', () => {
+    const template: DocumentTemplateRecord = {
+      id: 1,
+      businessId: business.id,
+      name: 'Thermal Cash Bill',
+      docType: 'cash_bill',
+      paperSize: '58mm',
+      customWidthMm: 58,
+      customHeightMm: 297,
+      config: buildDefaultTemplateConfig({
+        marginTopMm: 0,
+        marginRightMm: 3,
+        marginBottomMm: 0,
+        marginLeftMm: 3,
+        fontSizePx: 10,
+      }),
+      isDefault: true,
+    };
+    const html = buildGenericDocumentHtml({
+      title: 'DAY BOOK',
+      business,
+      logoDataUri: '',
+      headers: ['Date', 'Amount'],
+      rows: [['2026-12-06', '₹500.00']],
+      template,
+    });
+
+    expect(html).toContain('@page { size: 58mm 297mm; margin: 0mm 3mm 0mm 3mm; }');
+    expect(html).toContain('<body class="thermal">');
+    expect(html).toContain('td::before { content: attr(data-label);');
+    expect(html).toContain('<td data-label="Date"><span class="cell-value">2026-12-06</span></td>');
+    expect(getPrintPageOptions(template)).toEqual({
+      paperSize: '58mm',
+      customWidthMm: 58,
+      customHeightMm: 297,
+      orientation: 'portrait',
+    });
+  });
+
   it('uses a full-page monochrome A4 layout when requested', () => {
     const html = buildGenericDocumentHtml({
       title: 'QUOTATION / ESTIMATE',
@@ -278,12 +344,13 @@ describe('Full-page quotation print template', () => {
     expect(html).toContain('<table class="items-table">');
     expect(html).toContain('.full-page table {\n      flex: 0 0 auto;\n      align-self: stretch;\n      width: 100%;\n      height: auto;');
     expect(html).toContain('.quotation .items-table td { padding: 8px; vertical-align: top; }');
-    expect(html).toContain('<td style="text-align:center">2</td>');
+    expect(html).toContain('<td data-label="Qty" style="text-align:center"><span class="cell-value">2</span></td>');
     expect(html).toContain('class="item-description">A service item description</div>');
     expect(html).not.toContain('.full-page table { flex:');
     expect(html).toContain('class="quote-terms"><strong>Terms &amp; Conditions</strong>Prices are valid until the stated date.');
     expect(html).toContain('QUOTATION / ESTIMATE');
     expect(html).toContain('₹2,500.00');
+    expect(html).not.toContain('This is a Computer Generated TAX INVOICE');
     expect(html).not.toContain('Non-GST Billing &amp; Business Management Software');
     for (const header of ['Product', 'Qty', 'Rate', 'Amount']) {
       expect(html).toContain(`<th>${header}</th>`);

@@ -10,7 +10,7 @@ import {
   toISTDateString,
   toMilliUnits,
 } from '@shared/calculations';
-import { buildGenericDocumentHtml } from '../../utils/printTemplates';
+import { buildGenericDocumentHtml, getPrintPageOptions } from '../../utils/printTemplates';
 import {
   Button,
   Card,
@@ -25,7 +25,7 @@ import {
 import type { PaymentMethod, ReturnReason } from '@shared/types';
 
 export function PurchaseReturnsDebitNotesModule({ mode }: { mode: 'purchase-returns' | 'debit-notes' }) {
-  const { activeBusiness, customLogoDataUri, defaultLogoDataUri, dateFrom, dateTo, navPayload, refreshTick, notify } = useApp();
+  const { activeBusiness, defaultPrintableTemplate, customLogoDataUri, defaultLogoDataUri, dateFrom, dateTo, navPayload, refreshTick, notify } = useApp();
   const [debitNotes, setDebitNotes] = useState<any[]>([]);
   const [purchasesList, setPurchasesList] = useState<any[]>([]);
   const [search, setSearch] = useState('');
@@ -169,6 +169,7 @@ export function PurchaseReturnsDebitNotesModule({ mode }: { mode: 'purchase-retu
       ].filter(Boolean),
       business: activeBusiness,
       logoDataUri: customLogoDataUri || defaultLogoDataUri,
+      template: defaultPrintableTemplate,
       headers: ['Product', 'Returned Qty', 'Purchase Rate', 'Return Value'],
       rows: dn.items.map((it: any) => [
         it.product_name,
@@ -205,7 +206,7 @@ export function PurchaseReturnsDebitNotesModule({ mode }: { mode: 'purchase-retu
             aria-label={`Print ${r.debit_note_number}`}
             onClick={async () => {
               const { html } = await buildDnHtml(r.id);
-              await api.printDocument(html, { paperSize: 'A4' });
+              await api.printDocument(html, getPrintPageOptions(defaultPrintableTemplate));
             }}
           >
             <Printer className="w-3.5 h-3.5" aria-hidden="true" />
@@ -216,7 +217,10 @@ export function PurchaseReturnsDebitNotesModule({ mode }: { mode: 'purchase-retu
             aria-label={`Download PDF ${r.debit_note_number}`}
             onClick={async () => {
               const { html, number } = await buildDnHtml(r.id);
-              const res = await api.exportPdf(html, { suggestedFilename: `${number}.pdf`, paperSize: 'A4' });
+              const res = await api.exportPdf(html, {
+                suggestedFilename: `${number}.pdf`,
+                ...getPrintPageOptions(defaultPrintableTemplate),
+              });
               if (res.filePath) notify('success', 'PDF Saved', res.filePath);
             }}
           >

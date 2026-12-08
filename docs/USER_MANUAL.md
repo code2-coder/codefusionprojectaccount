@@ -494,7 +494,7 @@ Open **Printer & Invoice Settings** to configure:
 
 Perform a test print after every printer or paper-size change.
 
-For thermal printers, match the software paper size to the roll width. For A4 or A5 printers, use the matching system print settings.
+The default cash-bill template controls the page size and shared layout for all printable documents, including reports, statements, vouchers, and returns. For thermal printers, match its paper size to the roll width; wide tables reflow into labeled rows. For A4 or A5 printers, select the matching page size.
 
 If print output is clipped:
 

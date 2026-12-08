@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { api } from '../services/api';
-import type { BranchInfo, BusinessProfile, PermissionCode, UserSession } from '@shared/types';
+import type { BranchInfo, BusinessProfile, DocumentTemplateRecord, PermissionCode, UserSession } from '@shared/types';
 import { toISTDateString } from '@shared/calculations';
 import { Button, ModalDialog } from '../components/UiPrimitives';
 
@@ -71,6 +71,7 @@ interface AppContextValue {
   closeCreateAccount: () => void;
   session: UserSession | null;
   activeBusiness: BusinessProfile | null;
+  defaultPrintableTemplate: DocumentTemplateRecord | null;
   businesses: Array<{ id: number; name: string; code: string }>;
   branches: BranchInfo[];
   defaultLogoDataUri: string;
@@ -146,6 +147,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [createAccountOpen, setCreateAccountOpen] = useState(false);
   const [session, setSession] = useState<UserSession | null>(null);
   const [activeBusiness, setActiveBusiness] = useState<BusinessProfile | null>(null);
+  const [defaultPrintableTemplate, setDefaultPrintableTemplate] = useState<DocumentTemplateRecord | null>(null);
   const [businesses, setBusinesses] = useState<Array<{ id: number; name: string; code: string }>>([]);
   const [branches, setBranches] = useState<BranchInfo[]>([]);
   const [defaultLogoDataUri, setDefaultLogoDataUri] = useState('');
@@ -194,6 +196,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setupComplete: boolean;
         session: UserSession | null;
         activeBusiness: BusinessProfile | null;
+        defaultPrintableTemplate: DocumentTemplateRecord | null;
         businesses: Array<{ id: number; name: string; code: string }>;
         branches: BranchInfo[];
         defaultLogoDataUri: string;
@@ -204,6 +207,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setSetupComplete(state.setupComplete);
       setSession(state.session);
       setActiveBusiness(state.activeBusiness);
+      setDefaultPrintableTemplate(state.defaultPrintableTemplate || null);
       setBusinesses(state.businesses || []);
       setBranches(state.branches || []);
       setDefaultLogoDataUri(state.defaultLogoDataUri || '');
@@ -309,6 +313,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     closeCreateAccount,
     session,
     activeBusiness,
+    defaultPrintableTemplate,
     businesses,
     branches,
     defaultLogoDataUri,

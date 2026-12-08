@@ -3,7 +3,7 @@ import { Download, Edit3, Eye, FileSpreadsheet, Printer, RotateCcw, XCircle } fr
 import { api } from '../../services/api';
 import { useApp } from '../../stores/AppContext';
 import { formatCurrency, formatDateTimeIST, formatQuantity, fromPaise, toPaise } from '@shared/calculations';
-import { buildGenericDocumentHtml } from '../../utils/printTemplates';
+import { buildGenericDocumentHtml, getPrintPageOptions } from '../../utils/printTemplates';
 import {
   Button,
   Card,
@@ -19,7 +19,7 @@ import {
 import type { PaymentMethod } from '@shared/types';
 
 export function PurchaseRegisterModule() {
-  const { activeBusiness, customLogoDataUri, defaultLogoDataUri, dateFrom, dateTo, setDateRange, refreshTick, confirm, navigate, notify } = useApp();
+  const { activeBusiness, defaultPrintableTemplate, customLogoDataUri, defaultLogoDataUri, dateFrom, dateTo, setDateRange, refreshTick, confirm, navigate, notify } = useApp();
   const [rows, setRows] = useState<any[]>([]);
   const [total, setTotal] = useState(0);
   const [summary, setSummary] = useState({ totalAmountPaise: 0, totalPaidPaise: 0, totalBalancePaise: 0 });
@@ -91,6 +91,7 @@ export function PurchaseRegisterModule() {
       ].filter(Boolean),
       business: activeBusiness,
       logoDataUri: customLogoDataUri || defaultLogoDataUri,
+      template: defaultPrintableTemplate,
       headers: ['Product', 'Qty', 'Unit', 'Purchase Rate', 'Discount', 'Line Total'],
       rowDescriptions: p.items.map((it: any) => it.description || ''),
       rows: p.items.map((it: any) => [
@@ -309,14 +310,14 @@ export function PurchaseRegisterModule() {
                 onClick={async () => {
                   const res = await api.exportPdf(getPurchaseHtml(detailPurchase), {
                     suggestedFilename: `${detailPurchase.purchase_number}.pdf`,
-                    paperSize: 'A4',
+                    ...getPrintPageOptions(defaultPrintableTemplate),
                   });
                   if (res.filePath) notify('success', 'PDF Saved', res.filePath);
                 }}
               >
                 <Download className="w-3.5 h-3.5" aria-hidden="true" /> Save PDF
               </Button>
-              <Button onClick={() => api.printDocument(getPurchaseHtml(detailPurchase), { paperSize: 'A4' })}>
+              <Button onClick={() => api.printDocument(getPurchaseHtml(detailPurchase), getPrintPageOptions(defaultPrintableTemplate))}>
                 <Printer className="w-3.5 h-3.5" aria-hidden="true" /> Print
               </Button>
             </>

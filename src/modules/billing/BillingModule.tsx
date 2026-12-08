@@ -65,6 +65,8 @@ export function BillingModule() {
   const [heldBills, setHeldBills] = useState<Array<{ id: number; hold_number: string; label: string; customer_name: string; payload_json: string; created_at: string }>>([]);
 
   const [productQuery, setProductQuery] = useState('');
+  const [productSearchFocused, setProductSearchFocused] = useState(false);
+  const [activeSuggestionIndex, setActiveSuggestionIndex] = useState(-1);
   const [customerQuery, setCustomerQuery] = useState('');
   const [selectedCustomerId, setSelectedCustomerId] = useState<number>(0);
   const [customerNameOverride, setCustomerNameOverride] = useState('');
@@ -104,6 +106,7 @@ export function BillingModule() {
   const [lastPdfPath, setLastPdfPath] = useState<string | null>(null);
 
   const productSearchRef = useRef<HTMLInputElement>(null);
+  const activeSuggestionRef = useRef<HTMLButtonElement>(null);
   const customerSelectRef = useRef<HTMLSelectElement>(null);
 
   const currency = activeBusiness?.currency || 'INR';
@@ -387,34 +390,6 @@ export function BillingModule() {
     []
   );
 
-  const handleBarcodeOrSearchEnter = async (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key !== 'Enter') return;
-    e.preventDefault();
-    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
-    const q = productQuery.trim();
-    if (!q) return;
-
-    const exact = await api.findProductByBarcode<ProductRecord | null>(q);
-    if (exact) {
-      addProductToCart(exact);
-      setProductQuery('');
-      return;
-    }
-
-    const filtered = products.filter(
-      (p) =>
-        p.name.toLowerCase().includes(q.toLowerCase()) ||
-        p.sku.toLowerCase().includes(q.toLowerCase()) ||
-        p.barcode.toLowerCase().includes(q.toLowerCase())
-    );
-    if (filtered.length > 0) {
-      addProductToCart(filtered[0]);
-      setProductQuery('');
-    } else {
-      notify('error', 'Product Not Found', `No active product matches "${q}".`);
-    }
-  };
-
   const filteredProducts = useMemo(() => {
     const q = productQuery.trim().toLowerCase();
     if (!q) return [];
@@ -427,6 +402,48 @@ export function BillingModule() {
       )
       .slice(0, 15);
   }, [products, productQuery]);
+  const suggestedProducts = productQuery.trim() ? filteredProducts : products.slice(0, 15);
+
+  useEffect(() => {
+    activeSuggestionRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [activeSuggestionIndex]);
+
+  const handleBarcodeOrSearchEnter = async (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (suggestedProducts.length === 0) return;
+      setActiveSuggestionIndex((current) => {
+        if (e.key === 'ArrowDown') return current < suggestedProducts.length - 1 ? current + 1 : 0;
+        return current > 0 ? current - 1 : suggestedProducts.length - 1;
+      });
+      return;
+    }
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+
+    const q = productQuery.trim();
+    if (q) {
+      const exact = await api.findProductByBarcode<ProductRecord | null>(q);
+      if (exact) {
+        addProductToCart(exact);
+        setProductQuery('');
+        setActiveSuggestionIndex(-1);
+        return;
+      }
+    }
+
+    const product = activeSuggestionIndex >= 0
+      ? suggestedProducts[activeSuggestionIndex]
+      : suggestedProducts[0];
+    if (product) {
+      addProductToCart(product);
+      setProductQuery('');
+      setActiveSuggestionIndex(-1);
+    } else if (q) {
+      notify('error', 'Product Not Found', `No active product matches "${q}".`);
+    }
+  };
 
   const availableStockByProduct = useMemo(
     () => new Map(products.map((product) => [product.id, product.currentStockMilli])),
@@ -1057,33 +1074,60 @@ export function BillingModule() {
                     type="search"
                     className={inputClass}
                     value={productQuery}
-                    onChange={(e) => setProductQuery(e.target.value)}
+                    onChange={(e) => {
+                      setProductQuery(e.target.value);
+                      setActiveSuggestionIndex(-1);
+                    }}
+                    onFocus={() => setProductSearchFocused(true)}
+                    onBlur={() => {
+                      setProductSearchFocused(false);
+                      setActiveSuggestionIndex(-1);
+                    }}
                     onKeyDown={handleBarcodeOrSearchEnter}
                     placeholder="Scan barcode or search name / SKU"
+                    role="combobox"
+                    aria-autocomplete="list"
+                    aria-expanded={productSearchFocused || Boolean(productQuery.trim())}
+                    aria-controls="pos-product-suggestions"
+                    aria-activedescendant={
+                      activeSuggestionIndex >= 0 && suggestedProducts[activeSuggestionIndex]
+                        ? `pos-product-option-${suggestedProducts[activeSuggestionIndex].id}`
+                        : undefined
+                    }
                     autoFocus
                   />
                 </Field>
-                {productQuery.trim() && (
-                  <div className="pos-product-suggestions">
+                {(productSearchFocused || productQuery.trim()) && (
+                  <div id="pos-product-suggestions" className="pos-product-suggestions">
                     <div className="flex items-center justify-between gap-3 border-b border-[#E5E7EB] px-3 py-2">
-                      <h2 className="m-0 text-xs font-semibold text-[#111111]">Search results</h2>
+                      <h2 className="m-0 text-xs font-semibold text-[#111111]">
+                        {productQuery.trim() ? 'Search results' : 'Products'}
+                      </h2>
                       <span className="text-[11px] text-[#6B7280]">
-                        {filteredProducts.length} {filteredProducts.length === 1 ? 'product' : 'products'}
+                        {suggestedProducts.length} {suggestedProducts.length === 1 ? 'product' : 'products'}
                       </span>
                     </div>
-                    {filteredProducts.length > 0 ? (
-                      <div className="max-h-56 overflow-y-auto">
-                        {filteredProducts.map((p) => (
+                    {suggestedProducts.length > 0 ? (
+                      <div id="pos-product-suggestions" role="listbox" className="max-h-56 overflow-y-auto">
+                        {suggestedProducts.map((p, index) => (
                           <button
                             key={p.id}
+                            id={`pos-product-option-${p.id}`}
+                            ref={activeSuggestionIndex === index ? activeSuggestionRef : undefined}
                             type="button"
+                            role="option"
+                            aria-selected={activeSuggestionIndex === index}
+                            onMouseDown={(e) => e.preventDefault()}
                             onClick={() => {
                               addProductToCart(p);
                               setProductQuery('');
+                              setActiveSuggestionIndex(-1);
                             }}
                             title={p.currentStockMilli <= 0 ? 'No stock available — completing this sale requires stock to be updated' : undefined}
                             aria-label={`Add ${p.name}, ${p.sku || 'no SKU'}, ${p.currentStockMilli <= 0 ? 'out of stock' : `${formatQuantity(p.currentStockMilli)} ${p.unitShortName || 'pcs'} available`}, ${formatCurrency(p.sellingPricePaise, currency)}`}
-                            className="flex w-full min-w-0 items-center justify-between gap-3 border-b border-[#E5E7EB] bg-white px-3 py-2 text-left text-xs transition-colors last:border-b-0 hover:bg-[#F8FAFC] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#172033]"
+                            className={`flex w-full min-w-0 items-center justify-between gap-3 border-b border-[#E5E7EB] px-3 py-2 text-left text-xs transition-colors last:border-b-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#172033] ${
+                              activeSuggestionIndex === index ? 'bg-[#E8EEF9]' : 'bg-white hover:bg-[#F8FAFC]'
+                            }`}
                           >
                             <span className="flex min-w-0 items-center gap-2">
                               <Plus className="h-3.5 w-3.5 shrink-0 text-[#475569]" aria-hidden="true" />
@@ -1106,7 +1150,9 @@ export function BillingModule() {
                     ) : (
                       <div role="status" className="px-4 py-6 text-center text-xs text-[#64748B]">
                         <Search className="mx-auto mb-2 h-4 w-4" aria-hidden="true" />
-                        No matching products. Check the name, SKU, or barcode and try again.
+                        {productQuery.trim()
+                          ? 'No matching products. Check the name, SKU, or barcode and try again.'
+                          : 'No products available.'}
                       </div>
                     )}
                   </div>

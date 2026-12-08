@@ -10,6 +10,7 @@ exports.exportHtmlToPdf = exportHtmlToPdf;
 exports.shareSavedFile = shareSavedFile;
 const electron_1 = require("electron");
 const node_fs_1 = __importDefault(require("node:fs"));
+const node_os_1 = __importDefault(require("node:os"));
 const node_path_1 = __importDefault(require("node:path"));
 const errors_1 = require("../../database/errors");
 function resolveLogoDataUri(appRootPath, customLogoPath) {
@@ -53,20 +54,31 @@ function getPaperDimensionsMicrons(paperSize, customWidthMm = 80, customHeightMm
     }
 }
 async function createHiddenPrintWindow(html) {
-    const win = new electron_1.BrowserWindow({
-        show: false,
-        width: 900,
-        height: 1100,
-        webPreferences: {
-            sandbox: true,
-            contextIsolation: true,
-            nodeIntegration: false,
-            javascript: false,
-        },
-    });
-    const encoded = `data:text/html;charset=utf-8,${encodeURIComponent(html)}`;
-    await win.loadURL(encoded);
-    return win;
+    const tempDir = node_fs_1.default.mkdtempSync(node_path_1.default.join(node_os_1.default.tmpdir(), 'onclick-print-'));
+    let win = null;
+    try {
+        const htmlPath = node_path_1.default.join(tempDir, 'document.html');
+        node_fs_1.default.writeFileSync(htmlPath, html, 'utf8');
+        win = new electron_1.BrowserWindow({
+            show: false,
+            width: 900,
+            height: 1100,
+            webPreferences: {
+                sandbox: true,
+                contextIsolation: true,
+                nodeIntegration: false,
+                javascript: false,
+            },
+        });
+        await win.loadFile(htmlPath);
+        return { window: win, tempDir };
+    }
+    catch (err) {
+        if (win && !win.isDestroyed())
+            win.destroy();
+        node_fs_1.default.rmSync(tempDir, { recursive: true, force: true });
+        throw err;
+    }
 }
 async function listSystemPrinters(mainWin) {
     if (!mainWin || mainWin.isDestroyed())
@@ -90,8 +102,11 @@ async function listSystemPrinters(mainWin) {
 }
 async function printHtmlDocument(html, options) {
     let win = null;
+    let tempDir = null;
     try {
-        win = await createHiddenPrintWindow(html);
+        const printWindow = await createHiddenPrintWindow(html);
+        win = printWindow.window;
+        tempDir = printWindow.tempDir;
         const dims = getPaperDimensionsMicrons(options.paperSize ?? 'A4', options.customWidthMm, options.customHeightMm);
         const landscape = options.orientation === 'landscape' && !['58mm', '80mm'].includes(options.paperSize ?? '');
         const pageSize = landscape
@@ -125,6 +140,8 @@ async function printHtmlDocument(html, options) {
     finally {
         if (win && !win.isDestroyed())
             win.destroy();
+        if (tempDir)
+            node_fs_1.default.rmSync(tempDir, { recursive: true, force: true });
     }
 }
 async function exportHtmlToPdf(parentWin, html, options) {
@@ -143,8 +160,11 @@ async function exportHtmlToPdf(parentWin, html, options) {
         savePath = res.filePath;
     }
     let win = null;
+    let tempDir = null;
     try {
-        win = await createHiddenPrintWindow(html);
+        const printWindow = await createHiddenPrintWindow(html);
+        win = printWindow.window;
+        tempDir = printWindow.tempDir;
         const dims = getPaperDimensionsMicrons(options.paperSize ?? 'A4', options.customWidthMm, options.customHeightMm);
         const landscape = options.orientation === 'landscape' && !['58mm', '80mm'].includes(options.paperSize ?? '');
         const pdfSize = landscape && typeof dims.pdfSize !== 'string'
@@ -154,18 +174,27 @@ async function exportHtmlToPdf(parentWin, html, options) {
             printBackground: true,
             pageSize: pdfSize,
             landscape,
-            margins: { top: 0.2, bottom: 0.2, left: 0.2, right: 0.2 },
+            preferCSSPageSize: true,
         });
-        node_fs_1.default.mkdirSync(node_path_1.default.dirname(savePath), { recursive: true });
-        node_fs_1.default.writeFileSync(savePath, pdfBuffer);
+        try {
+            node_fs_1.default.mkdirSync(node_path_1.default.dirname(savePath), { recursive: true });
+            node_fs_1.default.writeFileSync(savePath, pdfBuffer);
+        }
+        catch (err) {
+            throw new errors_1.AppError('PRINTER_ERROR', 'Failed to save PDF file. Choose a folder where you have write permission.', err instanceof Error ? err.message : String(err));
+        }
         return { filePath: savePath };
     }
     catch (err) {
-        throw new errors_1.AppError('PRINTER_ERROR', 'Failed to export PDF file. Ensure you have write permission to the selected folder.', err instanceof Error ? err.message : String(err));
+        if (err instanceof errors_1.AppError)
+            throw err;
+        throw new errors_1.AppError('PRINTER_ERROR', 'Failed to generate the PDF document. Please try again.', err instanceof Error ? err.message : String(err));
     }
     finally {
         if (win && !win.isDestroyed())
             win.destroy();
+        if (tempDir)
+            node_fs_1.default.rmSync(tempDir, { recursive: true, force: true });
     }
 }
 async function shareSavedFile(filePath) {

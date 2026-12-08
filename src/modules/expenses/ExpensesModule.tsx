@@ -3,7 +3,7 @@ import { Download, FileSpreadsheet, Plus, XCircle } from 'lucide-react';
 import { api } from '../../services/api';
 import { useApp } from '../../stores/AppContext';
 import { formatCurrency, formatDateTimeIST, fromPaise, toISTDateString, toPaise } from '@shared/calculations';
-import { buildGenericDocumentHtml } from '../../utils/printTemplates';
+import { buildGenericDocumentHtml, getPrintPageOptions } from '../../utils/printTemplates';
 import {
   Button,
   Card,
@@ -20,7 +20,7 @@ import {
 import type { PaymentMethod } from '@shared/types';
 
 export function ExpensesModule() {
-  const { activeBusiness, customLogoDataUri, defaultLogoDataUri, dateFrom, dateTo, refreshTick, confirm, notify } = useApp();
+  const { activeBusiness, defaultPrintableTemplate, customLogoDataUri, defaultLogoDataUri, dateFrom, dateTo, refreshTick, confirm, notify } = useApp();
   const [expenses, setExpenses] = useState<any[]>([]);
   const [totalPaise, setTotalPaise] = useState(0);
   const [categories, setCategories] = useState<any[]>([]);
@@ -153,6 +153,7 @@ export function ExpensesModule() {
                   docDate: `${dateFrom} to ${dateTo}`,
                   business: activeBusiness,
                   logoDataUri: customLogoDataUri || defaultLogoDataUri,
+                  template: defaultPrintableTemplate,
                   headers: ['Expense No', 'Date', 'Category', 'Description', 'Method', 'Amount', 'Status'],
                   rows: expenses.map((e) => [
                     e.expense_number,
@@ -165,7 +166,10 @@ export function ExpensesModule() {
                   ]),
                   summaryLines: [{ label: 'Total Recorded Expenses', value: formatCurrency(totalPaise, currency), bold: true }],
                 });
-                const res = await api.exportPdf(html, { suggestedFilename: `expenses-${dateFrom}-to-${dateTo}.pdf`, paperSize: 'A4' });
+                const res = await api.exportPdf(html, {
+                  suggestedFilename: `expenses-${dateFrom}-to-${dateTo}.pdf`,
+                  ...getPrintPageOptions(defaultPrintableTemplate),
+                });
                 if (res.filePath) notify('success', 'PDF Saved', res.filePath);
               }}
             >

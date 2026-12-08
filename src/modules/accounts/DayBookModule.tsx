@@ -3,7 +3,7 @@ import { Download, Printer } from 'lucide-react';
 import { api } from '../../services/api';
 import { useApp } from '../../stores/AppContext';
 import { formatCurrency, formatDateTimeIST, toISTDateString } from '@shared/calculations';
-import { buildGenericDocumentHtml } from '../../utils/printTemplates';
+import { buildGenericDocumentHtml, getPrintPageOptions } from '../../utils/printTemplates';
 import {
   Button,
   Card,
@@ -17,7 +17,7 @@ import {
 } from '../../components/UiPrimitives';
 
 export function DayBookModule() {
-  const { activeBusiness, customLogoDataUri, defaultLogoDataUri, refreshTick, notify } = useApp();
+  const { activeBusiness, defaultPrintableTemplate, customLogoDataUri, defaultLogoDataUri, refreshTick, notify } = useApp();
   const [dateFrom, setDateFrom] = useState(toISTDateString());
   const [dateTo, setDateTo] = useState(toISTDateString());
   const [data, setData] = useState<any | null>(null);
@@ -48,6 +48,7 @@ export function DayBookModule() {
       docDate: `${dateFrom} to ${dateTo}`,
       business: activeBusiness,
       logoDataUri: customLogoDataUri || defaultLogoDataUri,
+      template: defaultPrintableTemplate,
       headers: ['Module', 'Ref No', 'Date', 'Party / Details', 'Bill / Entry Amount', 'Cash In', 'Cash Out', 'Status'],
       rows: data.register.map((r: any) => [
         r.module,
@@ -90,13 +91,16 @@ export function DayBookModule() {
               variant="secondary"
               size="sm"
               onClick={async () => {
-                const res = await api.exportPdf(buildDayBookHtml(), { suggestedFilename: `daybook-${dateFrom}-to-${dateTo}.pdf`, paperSize: 'A4' });
+                const res = await api.exportPdf(buildDayBookHtml(), {
+                  suggestedFilename: `daybook-${dateFrom}-to-${dateTo}.pdf`,
+                  ...getPrintPageOptions(defaultPrintableTemplate),
+                });
                 if (res.filePath) notify('success', 'PDF Saved', res.filePath);
               }}
             >
               <Download className="w-3.5 h-3.5" aria-hidden="true" /> PDF
             </Button>
-            <Button size="sm" onClick={() => api.printDocument(buildDayBookHtml(), { paperSize: 'A4' })}>
+            <Button size="sm" onClick={() => api.printDocument(buildDayBookHtml(), getPrintPageOptions(defaultPrintableTemplate))}>
               <Printer className="w-3.5 h-3.5" aria-hidden="true" /> Print Day Book
             </Button>
           </>

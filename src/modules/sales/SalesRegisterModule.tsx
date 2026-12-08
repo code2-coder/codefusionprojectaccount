@@ -3,7 +3,7 @@ import { Copy, Download, Edit3, Eye, FileSpreadsheet, Printer, RotateCcw, XCircl
 import { api } from '../../services/api';
 import { useApp } from '../../stores/AppContext';
 import { formatCurrency, formatDateTimeIST, fromPaise, toPaise } from '@shared/calculations';
-import { buildSaleInvoiceHtml, type PrintableSaleData } from '../../utils/printTemplates';
+import { buildSaleInvoiceHtml, getPrintPageOptions, type PrintableSaleData } from '../../utils/printTemplates';
 import {
   Button,
   Card,
@@ -109,18 +109,14 @@ export function SalesRegisterModule() {
       business: activeBusiness,
       logoDataUri: customLogoDataUri || defaultLogoDataUri,
       template: defTpl,
+      useCurrentTemplate: true,
     });
   };
 
   const handlePrint = async (saleData: PrintableSaleData) => {
     try {
-      const savedTemplate = saleData.invoice_snapshot?.template;
-      await api.printDocument(getInvoiceHtml(saleData), {
-        paperSize: savedTemplate?.paperSize ?? activeBusiness?.defaultInvoiceFormat ?? 'A4',
-        customWidthMm: savedTemplate?.customWidthMm,
-        customHeightMm: savedTemplate?.customHeightMm,
-        orientation: savedTemplate?.config?.orientation ?? 'portrait',
-      });
+      const defTpl = templates.find((t) => t.isDefault) ?? templates[0] ?? null;
+      await api.printDocument(getInvoiceHtml(saleData), getPrintPageOptions(defTpl));
     } catch (err) {
       notify('error', 'Print Failed', err instanceof Error ? err.message : 'Printer error.');
     }
@@ -128,13 +124,10 @@ export function SalesRegisterModule() {
 
   const handlePdf = async (saleData: PrintableSaleData) => {
     try {
-      const savedTemplate = saleData.invoice_snapshot?.template;
+      const defTpl = templates.find((t) => t.isDefault) ?? templates[0] ?? null;
       const res = await api.exportPdf(getInvoiceHtml(saleData), {
         suggestedFilename: `${saleData.invoice_number}.pdf`,
-        paperSize: savedTemplate?.paperSize ?? activeBusiness?.defaultInvoiceFormat ?? 'A4',
-        customWidthMm: savedTemplate?.customWidthMm,
-        customHeightMm: savedTemplate?.customHeightMm,
-        orientation: savedTemplate?.config?.orientation ?? 'portrait',
+        ...getPrintPageOptions(defTpl),
       });
       if (res.filePath) notify('success', 'PDF Exported', res.filePath);
     } catch (err) {

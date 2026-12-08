@@ -8,6 +8,7 @@ import type { BusinessProfile, InvoiceTitle, PaperSize, PaymentMethod } from '@s
 export function BusinessSettingsModule() {
   const { activeBusiness, appVersion, customLogoDataUri, defaultLogoDataUri, reloadBootstrap, notify } = useApp();
   const [form, setForm] = useState<BusinessProfile | null>(activeBusiness);
+  const [logoPreview, setLogoPreview] = useState(customLogoDataUri || defaultLogoDataUri);
   const [saving, setSaving] = useState(false);
 
   const [newBizOpen, setNewBizOpen] = useState(false);
@@ -21,7 +22,8 @@ export function BusinessSettingsModule() {
 
   useEffect(() => {
     setForm(activeBusiness);
-  }, [activeBusiness]);
+    setLogoPreview(customLogoDataUri || defaultLogoDataUri);
+  }, [activeBusiness, customLogoDataUri, defaultLogoDataUri]);
 
   if (!form) return null;
 
@@ -61,6 +63,22 @@ export function BusinessSettingsModule() {
     }
   };
 
+  const handlePickLogo = async () => {
+    try {
+      const selected = await api.pickImage('business-logo');
+      if (!selected) return;
+      setForm((current) => (current ? { ...current, logoPath: selected.filePath } : current));
+      setLogoPreview(selected.dataUri);
+    } catch (err) {
+      notify('error', 'Logo Image Error', err instanceof Error ? err.message : 'Unable to select the business logo.');
+    }
+  };
+
+  const handleUseDefaultLogo = () => {
+    setForm((current) => (current ? { ...current, logoPath: '' } : current));
+    setLogoPreview(defaultLogoDataUri);
+  };
+
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
@@ -83,7 +101,7 @@ export function BusinessSettingsModule() {
           <div className="flex flex-wrap items-center justify-between gap-4 pb-3 border-b border-[#E5E7EB]">
             <div className="flex items-center gap-3">
               <img
-                src={customLogoDataUri || defaultLogoDataUri}
+                src={logoPreview || defaultLogoDataUri}
                 alt={form.name}
                 className="w-16 h-16 object-contain border border-[#E5E7EB] rounded p-1"
               />
@@ -94,17 +112,15 @@ export function BusinessSettingsModule() {
             </div>
             <div className="flex gap-2">
               <Button
+                type="button"
                 variant="secondary"
                 size="sm"
-                onClick={async () => {
-                  const res = await api.pickImage('business-logo');
-                  if (res) setForm({ ...form, logoPath: res.filePath });
-                }}
+                onClick={handlePickLogo}
               >
                 <Upload className="w-3.5 h-3.5" aria-hidden="true" /> Upload Logo
               </Button>
               {form.logoPath && (
-                <Button variant="ghost" size="sm" onClick={() => setForm({ ...form, logoPath: '' })}>
+                <Button type="button" variant="ghost" size="sm" onClick={handleUseDefaultLogo}>
                   Use Default Code Fusion Logo
                 </Button>
               )}

@@ -115,6 +115,11 @@ dialog::backdrop {
   background: #FFFFFF;
 }
 
+.purchase-table-wrapper {
+  overflow: visible;
+  scrollbar-gutter: auto;
+}
+
 .cfp-table {
   width: 100%;
   border-collapse: separate;

@@ -11,7 +11,7 @@ import {
   toISTDateString,
   toMilliUnits,
 } from '@shared/calculations';
-import { buildGenericDocumentHtml } from '../../utils/printTemplates';
+import { buildGenericDocumentHtml, getPrintPageOptions } from '../../utils/printTemplates';
 import {
   Button,
   Card,
@@ -26,7 +26,7 @@ import {
 import type { PaymentMethod, ReturnReason } from '@shared/types';
 
 export function SalesReturnsCreditNotesModule({ mode }: { mode: 'sales-returns' | 'credit-notes' }) {
-  const { activeBusiness, customLogoDataUri, defaultLogoDataUri, dateFrom, dateTo, navPayload, refreshTick, notify } = useApp();
+  const { activeBusiness, defaultPrintableTemplate, customLogoDataUri, defaultLogoDataUri, dateFrom, dateTo, navPayload, refreshTick, notify } = useApp();
   const [creditNotes, setCreditNotes] = useState<any[]>([]);
   const [salesList, setSalesList] = useState<any[]>([]);
   const [search, setSearch] = useState('');
@@ -170,6 +170,7 @@ export function SalesReturnsCreditNotesModule({ mode }: { mode: 'sales-returns' 
       partyDetails: [cn.customer_name, `Reason: ${String(cn.reason).replace(/_/g, ' ')}`],
       business: activeBusiness,
       logoDataUri: customLogoDataUri || defaultLogoDataUri,
+      template: defaultPrintableTemplate,
       headers: ['Product', 'Return Qty', 'Rate', 'Restocked', 'Credit Value'],
       rows: cn.items.map((it: any) => [
         it.product_name,
@@ -207,7 +208,7 @@ export function SalesReturnsCreditNotesModule({ mode }: { mode: 'sales-returns' 
             aria-label={`Print ${r.credit_note_number}`}
             onClick={async () => {
               const { html } = await buildCnHtml(r.id);
-              await api.printDocument(html, { paperSize: 'A4' });
+              await api.printDocument(html, getPrintPageOptions(defaultPrintableTemplate));
             }}
           >
             <Printer className="w-3.5 h-3.5" aria-hidden="true" />
@@ -218,7 +219,10 @@ export function SalesReturnsCreditNotesModule({ mode }: { mode: 'sales-returns' 
             aria-label={`Download PDF ${r.credit_note_number}`}
             onClick={async () => {
               const { html, number } = await buildCnHtml(r.id);
-              const res = await api.exportPdf(html, { suggestedFilename: `${number}.pdf`, paperSize: 'A4' });
+              const res = await api.exportPdf(html, {
+                suggestedFilename: `${number}.pdf`,
+                ...getPrintPageOptions(defaultPrintableTemplate),
+              });
               if (res.filePath) notify('success', 'PDF Saved', res.filePath);
             }}
           >

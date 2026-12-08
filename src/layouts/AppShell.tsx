@@ -187,10 +187,44 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       } else if (e.key === 'F2') {
         e.preventDefault();
         navigate('billing');
+      } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === '1') {
+        e.preventDefault();
+        navigate('customers');
+      } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === '2') {
+        e.preventDefault();
+        navigate('purchase');
+      } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === '3') {
+        e.preventDefault();
+        navigate('quotations');
+      } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === '4') {
+        e.preventDefault();
+        navigate('products');
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'n') {
+        e.preventDefault();
+        const newButton = Array.from(document.querySelectorAll<HTMLElement>('main button')).find((button) => {
+          const rect = button.getBoundingClientRect();
+          return rect.width > 0 && rect.height > 0 && /^(add|new|create)\b/i.test(button.textContent?.trim() || '');
+        });
+        newButton?.click();
       } else if (e.key === 'F5') {
         e.preventDefault();
         triggerRefresh();
         notify('info', 'Refreshed', 'View updated from SQLite database.');
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's' && currentModule !== 'billing') {
+        e.preventDefault();
+        const saveButton = Array.from(document.querySelectorAll<HTMLButtonElement>('main button[type="submit"], dialog button[type="submit"]')).find((button) => {
+          const rect = button.getBoundingClientRect();
+          return rect.width > 0 && rect.height > 0 && !button.disabled;
+        });
+        saveButton?.click();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'p' && currentModule !== 'billing') {
+        e.preventDefault();
+        const printButton = Array.from(document.querySelectorAll<HTMLElement>('main button')).find((button) => {
+          const rect = button.getBoundingClientRect();
+          return rect.width > 0 && rect.height > 0 && /\b(print|test print)\b/i.test(button.textContent?.trim() || '');
+        });
+        if (printButton) printButton.click();
+        else window.print();
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
         e.preventDefault();
         setSearchOpen(true);
@@ -204,7 +238,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [navigate, triggerRefresh, notify]);
+  }, [navigate, triggerRefresh, notify, currentModule]);
 
   useEffect(() => {
     if (!searchOpen) return;
@@ -703,6 +737,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {[
             ['F1', 'Open Help & Keyboard Shortcuts'],
             ['F2', 'Open New Bill (POS Billing)'],
+            ['Ctrl + Shift + 1', 'Customers'],
+            ['Ctrl + Shift + 2', 'Purchase'],
+            ['Ctrl + Shift + 3', 'Quotations'],
+            ['Ctrl + Shift + 4', 'Products'],
             ['F3', 'Focus Product Search / Barcode'],
             ['F4', 'Focus Customer Search in Billing'],
             ['F5', 'Refresh Current Screen'],

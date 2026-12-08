@@ -1,4 +1,4 @@
-import type { BusinessProfile, DocumentTemplateConfig, DocumentTemplateRecord } from '@shared/types';
+import type { BusinessProfile, DocumentTemplateConfig, DocumentTemplateRecord, PaperSize } from '@shared/types';
 import { formatCurrency, formatDateTimeIST, formatQuantity } from '@shared/calculations';
 
 function esc(val: unknown): string {
@@ -119,6 +119,15 @@ export interface PrintableInvoiceSnapshot {
   };
 }
 
+export function getPrintPageOptions(template?: DocumentTemplateRecord | null) {
+  return {
+    paperSize: template?.paperSize ?? 'A4',
+    customWidthMm: template?.customWidthMm,
+    customHeightMm: template?.customHeightMm,
+    orientation: template?.config.orientation ?? 'portrait',
+  };
+}
+
 /**
  * Render a saved retail invoice or cash bill using its persisted business and customer details.
  * Preserves aspect ratio of uploaded OnClick / Business logo.
@@ -130,10 +139,12 @@ export function buildSaleInvoiceHtml(params: {
   template?: DocumentTemplateRecord | null;
   duplicateLabel?: string;
   useTemplateConfigForPreview?: boolean;
+  useCurrentTemplate?: boolean;
 }): string {
   const { sale, business, logoDataUri } = params;
   const snapshot = sale.invoice_snapshot;
   const snapshotSeller = snapshot?.seller;
+  const useCurrentTemplate = params.useTemplateConfigForPreview || params.useCurrentTemplate;
   const currentBankDetails = {
     bankName: business.bankName,
     bankAccountName: business.bankAccountName,
@@ -162,13 +173,13 @@ export function buildSaleInvoiceHtml(params: {
     ...bankDetails,
   };
   const invoiceBuyer = snapshot?.buyer;
-  const paper = params.useTemplateConfigForPreview
+  const paper = useCurrentTemplate
     ? params.template?.paperSize ?? business.defaultInvoiceFormat ?? 'A4'
     : snapshot?.template?.paperSize ?? params.template?.paperSize ?? business.defaultInvoiceFormat ?? 'A4';
-  const customWidthMm = params.useTemplateConfigForPreview
+  const customWidthMm = useCurrentTemplate
     ? params.template?.customWidthMm ?? 80
     : snapshot?.template?.customWidthMm ?? params.template?.customWidthMm ?? 80;
-  const customHeightMm = params.useTemplateConfigForPreview
+  const customHeightMm = useCurrentTemplate
     ? params.template?.customHeightMm ?? 297
     : snapshot?.template?.customHeightMm ?? params.template?.customHeightMm ?? 297;
   const cfg: DocumentTemplateConfig = {
@@ -207,7 +218,7 @@ export function buildSaleInvoiceHtml(params: {
     duplicateCopyLabel: params.duplicateLabel ?? '',
     },
     ...(params.template?.config ?? {}),
-    ...(!params.useTemplateConfigForPreview ? snapshot?.template?.config ?? {} : {}),
+    ...(!useCurrentTemplate ? snapshot?.template?.config ?? {} : {}),
   };
 
   const isThermal = paper === '58mm' || paper === '80mm';
@@ -243,6 +254,12 @@ export function buildSaleInvoiceHtml(params: {
 
   const copyTag = params.duplicateLabel || cfg.duplicateCopyLabel;
   const fullAddr = [invoiceBusiness.address, invoiceBusiness.city, invoiceBusiness.state, invoiceBusiness.pincode].filter(Boolean).join(', ');
+  const branchName = snapshot?.branch?.name?.trim();
+  const branchDetails = [
+    branchName && branchName.toLowerCase() !== 'main store' ? branchName : '',
+    snapshot?.branch?.address,
+    snapshot?.branch?.phone,
+  ].filter(Boolean);
   const currency = invoiceBusiness.currency || 'INR';
   const gstEnabled = snapshot?.gstEnabled ?? invoiceBusiness.gstEnabled;
   const taxColumnsEnabled = gstEnabled && cfg.showTaxColumns;
@@ -432,7 +449,6 @@ export function buildSaleInvoiceHtml(params: {
     .thermal .bank-payment-layout { grid-template-columns: minmax(0, 1fr); gap: 6px; }
     .thermal .bank-qr { flex-direction: row; justify-content: flex-start; }
     .thermal .bank-qr img { width: 56px; height: 56px; }
-    .computer-generated { margin-top: 10px; text-align: center; font-size: 9px; font-weight: 700; letter-spacing: 0.04em; }
     @media print { .party-card, th { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }
   </style>
 </head>
@@ -449,7 +465,7 @@ export function buildSaleInvoiceHtml(params: {
         ${cfg.showBusinessTaxId && invoiceBusiness.gstin ? `<div class="muted">GSTIN: ${esc(invoiceBusiness.gstin)}</div>` : ''}
         ${cfg.showBusinessTaxId && invoiceBusiness.pan ? `<div class="muted">PAN: ${esc(invoiceBusiness.pan)}</div>` : ''}
         ${cfg.showPhone && invoiceBusiness.registrationDetails ? `<div class="muted">${esc(invoiceBusiness.registrationDetails)}</div>` : ''}
-        ${snapshot?.branch && (snapshot.branch.name || snapshot.branch.address || snapshot.branch.phone) ? `<div class="muted">${esc([snapshot.branch.name, snapshot.branch.address, snapshot.branch.phone].filter(Boolean).join(' · '))}</div>` : ''}
+        ${branchDetails.length > 0 ? `<div class="muted">${esc(branchDetails.join(' · '))}</div>` : ''}
       </div>
     </div>
     <div class="invoice-meta">
@@ -542,7 +558,6 @@ export function buildSaleInvoiceHtml(params: {
         </div>`
       : ''
   }
-  <div class="computer-generated">This is a Computer Generated TAX INVOICE</div>
 </body>
 </html>`;
 }
@@ -568,25 +583,47 @@ export function buildGenericDocumentHtml(params: {
   validUntil?: string;
   termsAndConditions?: string;
   fullPage?: boolean;
-  paperSize?: 'A4' | 'A5';
+  paperSize?: PaperSize;
+  template?: DocumentTemplateRecord | null;
   authorizedSignature?: boolean;
 }): string {
   const { business, logoDataUri } = params;
   const fullAddr = [business.address, business.city, business.state, business.pincode].filter(Boolean).join(', ');
-  const fullPage = params.fullPage ?? true;
-  const paperSize = params.paperSize ?? 'A4';
-  const pageHeightMm = paperSize === 'A5' ? 210 : 297;
+  const template = params.template;
+  const config = template?.config;
+  const paperSize = template?.paperSize ?? params.paperSize ?? 'A4';
+  const isThermal = paperSize === '58mm' || paperSize === '80mm';
+  const orientation = isThermal ? 'portrait' : config?.orientation ?? 'portrait';
+  const fullPage = !isThermal && (params.fullPage ?? true);
+  const basePageWidthMm = paperSize === '58mm' ? 58 : paperSize === '80mm' ? 80 : paperSize === 'custom' ? template?.customWidthMm ?? 80 : paperSize === 'A5' ? 148 : 210;
+  const basePageHeightMm = paperSize === 'custom' ? template?.customHeightMm ?? 297 : paperSize === 'A5' ? 210 : 297;
+  const pageWidthMm = isThermal ? basePageWidthMm : orientation === 'landscape' ? basePageHeightMm : basePageWidthMm;
+  const pageHeightMm = isThermal ? 297 : orientation === 'landscape' ? basePageWidthMm : basePageHeightMm;
+  const pageSize = isThermal
+    ? `${pageWidthMm}mm 297mm`
+    : paperSize === 'custom'
+      ? `${pageWidthMm}mm ${pageHeightMm}mm`
+      : `${paperSize}${orientation === 'landscape' ? ' landscape' : ''}`;
+  const marginTopMm = config?.marginTopMm ?? 6;
+  const marginRightMm = config?.marginRightMm ?? 6;
+  const marginBottomMm = config?.marginBottomMm ?? 6;
+  const marginLeftMm = config?.marginLeftMm ?? 6;
+  const pageMargins = config
+    ? `${marginTopMm}mm ${marginRightMm}mm ${marginBottomMm}mm ${marginLeftMm}mm`
+    : '6mm';
   const secondaryTextColor = fullPage ? '#000000' : '#555555';
   const isQuotation = params.documentType === 'quotation';
+  const fontSizePx = config?.fontSizePx ?? 12;
+  const fontFamily = String(config?.fontFamily || '"Segoe UI", system-ui, sans-serif').replace(/[;{}]/g, '');
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <title>${esc(params.title)}</title>
   <style>
-    @page { ${fullPage ? `size: ${paperSize}; margin: 6mm;` : 'margin: 12mm;'} }
+    @page { size: ${pageSize}; margin: ${pageMargins}; }
     * { box-sizing: border-box; }
-    body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; color: #111111; background: #FFFFFF; font-size: 12px; line-height: 1.45; }
+    body { margin: 0; font-family: ${fontFamily}; color: #111111; background: #FFFFFF; font-size: ${fontSizePx}px; line-height: 1.45; }
     .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #111111; padding-bottom: 10px; margin-bottom: 12px; }
     .brand { display: flex; gap: 12px; align-items: center; }
     .logo { width: 56px; height: 56px; object-fit: contain; }
@@ -594,7 +631,7 @@ export function buildGenericDocumentHtml(params: {
     .doc-title { font-size: 16px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
     .party-box { margin-bottom: 12px; padding: 8px 10px; border: 1px solid #000000; background: #FFFFFF; }
     table { width: 100%; border-collapse: collapse; margin-top: 8px; }
-    th, td { border: 1px solid #000000; padding: 6px 8px; text-align: left; }
+    th, td { border: 1px solid #000000; padding: 6px 8px; text-align: left; overflow-wrap: anywhere; }
     tbody td { height: 38px; }
     th { background: #FFFFFF; font-weight: 700; color: #111111; }
     .summary { width: 280px; margin-left: auto; margin-top: 12px; }
@@ -639,27 +676,48 @@ export function buildGenericDocumentHtml(params: {
     .generic-bank-details { margin-top: 12px; padding: 6px 8px; border: 1px solid #000000; font-size: 9px; }
     .generic-bank-details strong { font-size: 9px; }
     .generic-bank-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 10px; }
+    .thermal { color: #000000; font-size: ${fontSizePx}px; }
+    .thermal .header { display: block; padding-bottom: 6px; margin-bottom: 8px; text-align: center; }
+    .thermal .brand { display: block; }
+    .thermal .logo { width: 40px; height: 40px; }
+    .thermal .doc-box { margin-top: 5px; text-align: left; }
+    .thermal .doc-title { font-size: ${fontSizePx + 2}px; }
+    .thermal .party-box { margin-bottom: 8px; padding: 5px; }
+    .thermal table { display: block; margin-top: 4px; }
+    .thermal thead { display: none; }
+    .thermal tbody, .thermal tbody tr { display: block; width: 100%; }
+    .thermal tbody tr { padding: 4px 0; border-bottom: 1px dashed #000000; break-inside: avoid; page-break-inside: avoid; }
+    .thermal tbody td { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 3px; width: 100%; height: auto; padding: 2px 0; border: 0; }
+    .thermal tbody td::before { content: attr(data-label); font-weight: 700; }
+    .thermal tbody td .cell-value { overflow-wrap: anywhere; text-align: right; }
+    .thermal tbody td .item-description { grid-column: 1 / -1; }
+    .thermal .summary { width: 100%; margin-left: 0; }
+    .thermal .generic-bank-grid { grid-template-columns: minmax(0, 1fr); }
   </style>
 </head>
-<body class="${[fullPage ? 'full-page' : '', isQuotation ? 'quotation' : ''].filter(Boolean).join(' ')}">
+<body class="${[fullPage ? 'full-page' : '', isThermal ? 'thermal' : '', isQuotation ? 'quotation' : ''].filter(Boolean).join(' ')}">
   <div class="header">
     <div class="brand">
-      ${logoDataUri ? `<img class="logo" src="${logoDataUri}" alt="${esc(business.name)}" />` : ''}
+      ${logoDataUri && (config?.showLogo ?? true) ? `<img class="logo" src="${logoDataUri}" alt="${esc(business.name)}" />` : ''}
       <div>
-        <div style="font-size:15px;font-weight:700;">${esc(business.name)}</div>
-        ${fullAddr ? `<div style="color:${secondaryTextColor}">${esc(fullAddr)}</div>` : ''}
-        ${business.phone || business.email ? `<div style="color:${secondaryTextColor}">${esc([business.phone, business.email].filter(Boolean).join(' | '))}</div>` : ''}
+        ${config?.headerText ? `<div>${esc(config.headerText)}</div>` : ''}
+        ${(config?.showBusinessName ?? true) ? `<div style="font-size:15px;font-weight:700;">${esc(business.name)}</div>` : ''}
+        ${(config?.showBusinessAddress ?? true) && fullAddr ? `<div style="color:${secondaryTextColor}">${esc(fullAddr)}</div>` : ''}
+        ${(config?.showPhone ?? true) && (business.phone || business.email) ? `<div style="color:${secondaryTextColor}">${esc([business.phone, business.email].filter(Boolean).join(' | '))}</div>` : ''}
+        ${(config?.showWebsite ?? true) && business.website ? `<div style="color:${secondaryTextColor}">${esc(business.website)}</div>` : ''}
+        ${(config?.showBusinessTaxId ?? true) && business.gstin ? `<div style="color:${secondaryTextColor}">GSTIN: ${esc(business.gstin)}</div>` : ''}
+        ${(config?.showBusinessTaxId ?? true) && business.pan ? `<div style="color:${secondaryTextColor}">PAN: ${esc(business.pan)}</div>` : ''}
       </div>
     </div>
     <div class="doc-box">
-      <div class="doc-title">${esc(params.title)}</div>
-      ${params.docNumber ? `<div><strong>${isQuotation ? 'Quotation No:' : 'No:'}</strong> ${esc(params.docNumber)}</div>` : ''}
+      ${(config?.showInvoiceTitle ?? true) ? `<div class="doc-title">${esc(params.title)}</div>` : ''}
+      ${(config?.showInvoiceNumber ?? true) && params.docNumber ? `<div><strong>${isQuotation ? 'Quotation No:' : 'No:'}</strong> ${esc(params.docNumber)}</div>` : ''}
       ${params.docDate ? `<div><strong>${isQuotation ? 'Quote Date:' : 'Date:'}</strong> ${esc(params.docDate)}</div>` : ''}
       ${isQuotation && params.validUntil ? `<div><strong>Valid Until:</strong> ${esc(params.validUntil)}</div>` : ''}
     </div>
   </div>
   ${
-    params.partyLabel
+    params.partyLabel && (config?.showCustomerDetails ?? true)
       ? `<div class="party-box">
           <strong>${esc(isQuotation ? 'Prepared For' : params.partyLabel)}</strong>
           ${(params.partyDetails ?? []).filter(Boolean).map((d) => `<div>${esc(d)}</div>`).join('')}
@@ -674,7 +732,7 @@ export function buildGenericDocumentHtml(params: {
       ${params.rows.map((r, rowIndex) => `<tr>${r.map((cell, index) => {
         const alignment = params.columnAlignments?.[index];
         const description = index === 0 ? params.rowDescriptions?.[rowIndex] : '';
-        return `<td${alignment ? ` style="text-align:${alignment}"` : ''}>${esc(cell)}${description ? `<div class="item-description">${esc(description)}</div>` : ''}</td>`;
+        return `<td data-label="${esc(params.headers[index] ?? '')}"${alignment && !isThermal ? ` style="text-align:${alignment}"` : ''}><span class="cell-value">${esc(cell)}</span>${description ? `<div class="item-description">${esc(description)}</div>` : ''}</td>`;
       }).join('')}</tr>`).join('')}
     </tbody>
   </table>
@@ -690,9 +748,9 @@ export function buildGenericDocumentHtml(params: {
   }
   ${params.notes ? `<div${isQuotation ? ' class="quote-notes"' : ' style="white-space:pre-wrap;margin-top:12px;"'}><strong>Notes:</strong>${isQuotation ? '' : ' '}${esc(params.notes)}</div>` : ''}
   ${isQuotation && params.termsAndConditions ? `<div class="quote-terms"><strong>Terms &amp; Conditions</strong>${esc(params.termsAndConditions)}</div>` : ''}
-  ${params.authorizedSignature ? `<div style="margin-top:18px;text-align:right;font-size:11px;"><strong>Authorized Signature:</strong> __________________</div>` : ''}
+  ${params.authorizedSignature && (config?.showSignatureArea ?? true) ? `<div style="margin-top:18px;text-align:right;font-size:11px;"><strong>Authorized Signature:</strong> __________________</div>` : ''}
   ${
-    [business.bankAccountName, business.bankName, business.bankAccountNumber, business.bankIfscCode, business.bankUpiId].some(Boolean)
+    (config?.showBankDetails ?? true) && [business.bankAccountName, business.bankName, business.bankAccountNumber, business.bankIfscCode, business.bankUpiId].some(Boolean)
       ? `<div class="generic-bank-details">
           <strong>Bank Details</strong>
           <div class="generic-bank-grid">
@@ -705,7 +763,7 @@ export function buildGenericDocumentHtml(params: {
         </div>`
       : ''
   }
-  <div style="margin-top:auto;text-align:center;padding-top:10px;font-size:9px;font-weight:700;letter-spacing:0.04em;">This is a Computer Generated TAX INVOICE</div>
+  ${config?.footerText ? `<div class="footer" style="margin-top:8px;text-align:center;">${esc(config.footerText)}</div>` : ''}
 </body>
 </html>`;
 }

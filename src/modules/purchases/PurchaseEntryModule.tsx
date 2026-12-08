@@ -255,7 +255,7 @@ export function PurchaseEntryModule() {
             </Field>
           </Card>
 
-          <div className="table-wrapper">
+          <div className="table-wrapper purchase-table-wrapper">
             <table className="cfp-table">
               <thead>
                 <tr>
@@ -283,7 +283,7 @@ export function PurchaseEntryModule() {
                         <input
                           type="text"
                           inputMode="decimal"
-                          className="w-20 min-h-[30px] px-2 border border-[#767676] rounded text-xs"
+                          className="w-20 min-h-7.5 px-2 border border-[#767676] rounded text-xs"
                           value={l.qtyStr}
                           onChange={(e) => setLines((p) => p.map((x) => (x.uid === l.uid ? { ...x, qtyStr: e.target.value } : x)))}
                         />
@@ -293,7 +293,7 @@ export function PurchaseEntryModule() {
                         <input
                           type="text"
                           inputMode="decimal"
-                          className="w-24 min-h-[30px] px-2 border border-[#767676] rounded text-xs"
+                          className="w-24 min-h-7.5 px-2 border border-[#767676] rounded text-xs"
                           value={l.priceStr}
                           onChange={(e) => setLines((p) => p.map((x) => (x.uid === l.uid ? { ...x, priceStr: e.target.value } : x)))}
                         />
@@ -302,7 +302,7 @@ export function PurchaseEntryModule() {
                         <input
                           type="text"
                           inputMode="decimal"
-                          className="w-20 min-h-[30px] px-2 border border-[#767676] rounded text-xs"
+                          className="w-20 min-h-7.5 px-2 border border-[#767676] rounded text-xs"
                           value={l.discountStr}
                           onChange={(e) => setLines((p) => p.map((x) => (x.uid === l.uid ? { ...x, discountStr: e.target.value } : x)))}
                         />

@@ -21,7 +21,7 @@ import {
 } from '../main/printService';
 import { exportRowsToSpreadsheet, parseProductSpreadsheet } from '../main/excelCsvService';
 import { toMilliUnits, toPaise } from '../shared/calculations';
-import type { ApiResponse, PaperSize, PermissionCode, UserSession } from '../shared/types';
+import type { ApiResponse, DocumentTemplateRecord, PaperSize, PermissionCode, UserSession } from '../shared/types';
 
 function requireSession(ctx: AppContext): UserSession {
   if (!ctx.currentSession) {
@@ -90,10 +90,18 @@ export function registerAllIpcHandlers(ctx: AppContext, getMainWindow: () => Bro
     let activeBusiness = null;
     let businesses: unknown[] = [];
     let branches: unknown[] = [];
+    let defaultPrintableTemplate: DocumentTemplateRecord | null = null;
     if (setupComplete) {
       businesses = settingsBackupRepo.listBusinesses(ctx.db);
       activeBusiness = settingsBackupRepo.getBusinessProfile(ctx.db, ctx.activeBusinessId);
       branches = settingsBackupRepo.listBranches(ctx.db, ctx.activeBusinessId);
+      if (ctx.currentSession) {
+        const templates = settingsBackupRepo.listDocumentTemplates(ctx.db, ctx.activeBusinessId);
+        defaultPrintableTemplate =
+          templates.find((template) => template.docType === 'cash_bill' && template.isDefault) ??
+          templates.find((template) => template.docType === 'cash_bill') ??
+          null;
+      }
     }
     return {
       appVersion: app.getVersion() || '1.0.0',
@@ -101,6 +109,7 @@ export function registerAllIpcHandlers(ctx: AppContext, getMainWindow: () => Bro
       session: ctx.currentSession,
       activeBusinessId: ctx.activeBusinessId,
       activeBusiness,
+      defaultPrintableTemplate,
       businesses,
       branches,
       defaultLogoDataUri: defaultLogo,

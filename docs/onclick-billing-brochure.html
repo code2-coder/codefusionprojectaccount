@@ -1,0 +1,475 @@
+<!doctype html>
+<html lang="mr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Code Fusion Projects कडून OnClick Billing Software ची चार पानांची ग्राहक माहितीपत्रिका.">
+  <title>OnClick Billing Software — ग्राहक माहितीपत्रिका</title>
+  <style>
+    :root {
+      --navy: #101d32;
+      --slate: #26364d;
+      --orange: #f58213;
+      --ink: #17243a;
+      --muted: #657187;
+      --line: #e2e7ee;
+      --paper: #fff;
+      --wash: #f3f5f8;
+      --green: #23836a;
+      font-family: "Nirmala UI", Mangal, "Noto Sans Devanagari", "Segoe UI", Arial, sans-serif;
+      color: var(--ink);
+      background: #e8ebf0;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    * { box-sizing: border-box; }
+
+    body { margin: 0; padding: 18px 0; }
+
+    .page {
+      position: relative;
+      width: 210mm;
+      height: 297mm;
+      margin: 0 auto 18px;
+      padding: 13mm 14mm 12mm;
+      overflow: hidden;
+      background: var(--paper);
+      box-shadow: 0 10px 38px #101d3224;
+      page-break-after: always;
+      break-after: page;
+    }
+
+    .page:last-child { page-break-after: auto; break-after: auto; }
+    .page-inner { position: static; z-index: 1; height: 100%; }
+    .eyebrow { color: var(--orange); font-size: 9pt; font-weight: 800; letter-spacing: .02em; text-transform: uppercase; }
+    h1, h2, h3, p { margin: 0; }
+    h1, h2, h3 { color: var(--navy); }
+    h1 { font-size: 34pt; line-height: 1.08; letter-spacing: 0; }
+    h2 { font-size: 25pt; line-height: 1.12; letter-spacing: 0; }
+    h3 { font-size: 11pt; line-height: 1.25; }
+    p { line-height: 1.45; }
+    .muted { color: var(--muted); }
+    .icon { width: 19px; height: 19px; flex: 0 0 auto; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+    .brand-row { display: flex; align-items: center; justify-content: space-between; }
+    .company-mark-frame { width: 44mm; height: 44mm; flex: 0 0 auto; overflow: hidden; padding: 1.5mm; border: 1px solid #ffffff94; border-radius: 5mm; background: #fff; box-shadow: 0 5mm 14mm #050d1c44; }
+    .company-mark { display: block; width: 100%; height: 100%; object-fit: contain; transform: scale(1.75); }
+    .brand-caption { color: #fff; font-size: 10pt; font-weight: 700; letter-spacing: .02em; text-align: right; }
+
+    .cover {
+      color: #fff;
+      padding: 11mm 13mm;
+      background:
+        radial-gradient(ellipse at 93% 3%, #f582132c 0, #f5821300 32%),
+        linear-gradient(145deg, #101d32 0%, #142640 58%, #1c3049 100%);
+    }
+    .cover::before {
+      position: absolute;
+      top: 87mm;
+      right: -37mm;
+      width: 112mm;
+      height: 112mm;
+      border: 1.3mm solid #f5821324;
+      border-radius: 50%;
+      content: "";
+    }
+    .cover::after {
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      height: 3mm;
+      background: var(--orange);
+      content: "";
+    }
+    .cover .page-inner { display: flex; flex-direction: column; }
+    .cover .brand-row { min-height: 44mm; }
+    .cover .brand-caption { margin-left: auto; padding-left: 8mm; color: #c4cfde; }
+    .cover-copy { margin-top: 5mm; width: 112mm; }
+    .cover h1 { max-width: 112mm; margin-top: 4mm; color: #fff; font-size: 34pt; }
+    .cover h1 span { color: var(--orange); }
+    .cover-tagline { margin-top: 4mm; color: #fff; font-size: 16pt; font-weight: 650; letter-spacing: 0; }
+    .cover-description { max-width: 107mm; margin-top: 3mm; color: #d3dbe6; font-size: 11pt; line-height: 1.55; }
+    .cover-visual { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 7mm; margin-top: 4mm; }
+    .product-logo-frame {
+      z-index: 1;
+      width: 66mm;
+      height: 66mm;
+      padding: 3mm;
+      flex: 0 0 auto;
+      border: 1px solid #ffffff94;
+      border-radius: 8mm;
+      background: #fff;
+      box-shadow: 0 9mm 20mm #050d1c55;
+    }
+    .product-logo-frame img { width: 100%; height: 100%; object-fit: contain; border-radius: 6mm; }
+    .screen {
+      width: 103mm;
+      padding: 2.2mm;
+      border: 1px solid #ffffff30;
+      border-radius: 4mm;
+      background: #f8fafc;
+      box-shadow: 0 7mm 18mm #050d1c54;
+      transform: translateY(3mm);
+    }
+    .screen-bar { display: flex; align-items: center; gap: 1.2mm; height: 5mm; padding: 0 1.2mm; }
+    .dot { width: 1.6mm; height: 1.6mm; border-radius: 50%; background: #c8d0db; }
+    .screen-title { margin-left: auto; color: #8290a2; font-size: 9pt; font-weight: 700; letter-spacing: 0; }
+    .screen-body { display: grid; grid-template-columns: 19mm 1fr; min-height: 64mm; overflow: hidden; border-radius: 2mm; background: #fff; }
+    .screen-nav { padding: 3mm 1.7mm; background: #17263b; }
+    .screen-nav b { display: block; width: 10mm; height: 1.2mm; margin-bottom: 4mm; border-radius: 2mm; background: var(--orange); }
+    .screen-nav i { display: block; height: 1mm; margin: 3mm 0; border-radius: 2mm; background: #617087; }
+    .screen-content { padding: 3mm; }
+    .screen-greeting { color: #17263b; font-size: 9pt; font-weight: 800; }
+    .screen-sub { margin-top: 1mm; color: #8591a2; font-size: 9pt; }
+    .screen-metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5mm; margin-top: 3mm; }
+    .metric { padding: 2mm; border: 1px solid #edf0f4; border-radius: 1.5mm; }
+    .metric small { display: block; color: #8290a2; font-size: 9pt; }
+    .metric strong { display: block; margin-top: 1mm; color: #1b2b42; font-size: 9.5pt; }
+    .screen-lower { display: grid; grid-template-columns: 1fr 1fr; gap: 2mm; margin-top: 2mm; }
+    .screen-panel { height: 23mm; padding: 2mm; border: 1px solid #edf0f4; border-radius: 1.5mm; }
+    .screen-panel b { color: #3d4c61; font-size: 9pt; }
+    .bars { display: flex; align-items: end; gap: 1.4mm; height: 14mm; padding: 1.4mm 1mm 0; border-bottom: 1px solid #e8edf2; }
+    .bars i { width: 2.2mm; border-radius: 1mm 1mm 0 0; background: #f7a455; }
+    .bars i:nth-child(1) { height: 35%; }
+    .bars i:nth-child(2) { height: 61%; }
+    .bars i:nth-child(3) { height: 46%; }
+    .bars i:nth-child(4) { height: 78%; }
+    .bars i:nth-child(5) { height: 58%; }
+    .bars i:nth-child(6) { height: 91%; background: var(--orange); }
+    .mini-table { display: grid; gap: 2mm; margin-top: 3mm; }
+    .mini-table i { height: 1mm; border-radius: 1mm; background: #e7ebf0; }
+    .mini-table i:first-child { width: 88%; background: #cfd7e2; }
+    .cover-bottom { display: flex; align-items: end; justify-content: space-between; gap: 8mm; margin-top: auto; padding-top: 5mm; }
+    .price-stamp { min-width: 75mm; padding: 4mm 6mm; border-radius: 3mm; background: var(--orange); color: #17243a; }
+    .price-stamp strong { display: block; font-size: 21pt; line-height: 1.1; letter-spacing: 0; }
+    .price-stamp span { display: block; margin-top: 1.3mm; font-size: 9pt; font-weight: 800; letter-spacing: .02em; }
+    .cover-contact { color: #cbd4e1; font-size: 9pt; line-height: 1.65; text-align: right; }
+    .cover-contact strong { color: #fff; }
+
+    .section-head { display: flex; align-items: end; justify-content: space-between; gap: 8mm; margin-bottom: 7mm; }
+    .section-head h2 { max-width: 128mm; margin-top: 2mm; }
+    .page-no { color: #9aa5b4; font-size: 9pt; font-weight: 800; letter-spacing: 0; }
+    .intro-panel { display: grid; grid-template-columns: 1fr 43mm; gap: 8mm; align-items: center; padding: 6mm 7mm; border-radius: 3mm; background: var(--navy); color: #fff; }
+    .intro-panel h3 { margin-bottom: 2mm; color: #fff; font-size: 12pt; }
+    .intro-panel p { color: #d4dce6; font-size: 10pt; line-height: 1.5; }
+    .intro-facts { display: grid; gap: 2mm; border-left: 1px solid #ffffff35; padding-left: 5mm; }
+    .intro-facts div { display: flex; align-items: center; gap: 2mm; color: #eff3f8; font-size: 9pt; font-weight: 650; }
+    .intro-facts .icon { color: var(--orange); width: 15px; height: 15px; }
+    .subheading { display: flex; align-items: center; gap: 3mm; margin: 7mm 0 3mm; }
+    .subheading h3 { font-size: 12pt; }
+    .subheading span { color: var(--muted); font-size: 9pt; }
+    .comparison { width: 100%; border-collapse: separate; border-spacing: 0 1mm; }
+    .comparison th { padding: 0 3mm 1mm; color: #8290a2; font-size: 9pt; letter-spacing: .02em; text-align: left; }
+    .comparison td { width: 50%; padding: 3mm 3.5mm; vertical-align: middle; background: #f5f7fa; font-size: 9.5pt; line-height: 1.4; }
+    .comparison td:first-child { border-radius: 2mm 0 0 2mm; color: #4a586d; }
+    .comparison td:last-child { border-radius: 0 2mm 2mm 0; color: var(--navy); font-weight: 650; }
+    .comparison td:last-child::before { display: inline-block; width: 1.5mm; height: 1.5mm; margin-right: 2.5mm; border-radius: 50%; background: var(--orange); content: ""; vertical-align: 1px; }
+    .comparison strong { color: var(--navy); }
+    .problem-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 2.5mm; }
+    .problem-card { display: flex; align-items: flex-start; gap: 3mm; min-height: 24mm; padding: 3.2mm 3.5mm; border: 1px solid var(--line); border-radius: 2.2mm; background: #fff; }
+    .problem-number { display: grid; width: 9mm; height: 9mm; flex: 0 0 auto; place-items: center; border-radius: 50%; background: #fff2e4; color: var(--orange); font-size: 9pt; font-weight: 850; }
+    .problem-card h3 { margin: .4mm 0 1.2mm; font-size: 10pt; }
+    .problem-card p { color: var(--muted); font-size: 9pt; line-height: 1.4; }
+    .page-footer { position: absolute; right: 14mm; bottom: 6mm; left: 14mm; display: flex; justify-content: space-between; padding-top: 2.4mm; border-top: 1px solid var(--line); color: #8a95a4; font-size: 9pt; }
+
+    .feature-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2.7mm; }
+    .feature-card { min-height: 24mm; padding: 3.2mm; border: 1px solid var(--line); border-radius: 2.3mm; background: #fff; }
+    .feature-title { display: flex; align-items: center; gap: 2mm; margin-bottom: 1.4mm; }
+    .feature-title .icon { width: 18px; height: 18px; color: var(--orange); }
+    .feature-card h3 { font-size: 10.5pt; }
+    .feature-card p { color: var(--muted); font-size: 9pt; line-height: 1.4; }
+    .audience { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2mm; }
+    .audience-card { display: flex; align-items: flex-start; gap: 2mm; min-height: 11.5mm; padding: 2mm 2.2mm; border-radius: 1.8mm; background: var(--wash); color: var(--navy); font-size: 9pt; font-weight: 700; }
+    .audience-card .icon { width: 14px; height: 14px; margin-top: .5mm; color: var(--orange); }
+    .audience-card strong { display: block; font-size: 9pt; line-height: 1.25; }
+    .audience-card small { display: block; margin-top: 1mm; color: var(--muted); font-size: 9pt; font-weight: 450; line-height: 1.3; }
+    .benefits { display: grid; grid-template-columns: 1fr 1fr; gap: 2mm 8mm; padding: 4mm 5mm; border-radius: 2.5mm; background: #fff7ee; }
+    .benefit { display: flex; align-items: center; gap: 2mm; color: #35445a; font-size: 9pt; line-height: 1.35; }
+    .benefit::before { width: 1.5mm; height: 1.5mm; flex: 0 0 auto; border-radius: 50%; background: var(--orange); content: ""; }
+    .benefit-line { margin-top: 3mm; color: var(--navy); font-size: 15pt; font-weight: 800; letter-spacing: 0; text-align: center; }
+    .benefit-line span { color: var(--orange); }
+    .header-note { max-width: 128mm; margin-top: 2mm; color: var(--muted); font-size: 9.5pt; line-height: 1.4; }
+
+    .workflow { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2mm; margin: 5mm 0 8mm; }
+    .step { position: relative; min-height: 34mm; padding: 3mm 2.5mm; border: 1px solid var(--line); border-radius: 2mm; background: #fff; }
+    .step:not(:last-child)::after { position: absolute; top: 7mm; right: -2.2mm; z-index: 1; width: 2.5mm; height: 2.5mm; border-top: 1.2px solid var(--orange); border-right: 1.2px solid var(--orange); content: ""; transform: rotate(45deg); }
+    .step-number { color: var(--orange); font-size: 9pt; font-weight: 850; letter-spacing: .02em; }
+    .step h3 { margin-top: 2mm; font-size: 9.5pt; }
+    .step p { margin-top: 1.2mm; color: var(--muted); font-size: 9pt; line-height: 1.4; }
+    .offer-layout { display: grid; grid-template-columns: 1.2fr .8fr; gap: 5mm; }
+    .offer-card { position: relative; padding: 7mm; overflow: hidden; border-radius: 4mm; background: var(--navy); color: #fff; }
+    .offer-card::after { position: absolute; right: -27mm; bottom: -34mm; width: 73mm; height: 73mm; border: 1mm solid #f5821336; border-radius: 50%; content: ""; }
+    .offer-card h3 { color: #fff; font-size: 12pt; }
+    .offer-price { margin-top: 4mm; color: var(--orange); font-size: 34pt; font-weight: 850; line-height: 1.08; letter-spacing: 0; }
+    .offer-once { margin-top: 1.5mm; color: #f1f3f7; font-size: 9pt; font-weight: 800; letter-spacing: .02em; }
+    .offer-card > p { max-width: 92mm; margin-top: 3mm; color: #d2dbe7; font-size: 9.5pt; line-height: 1.45; }
+    .offer-list { display: grid; grid-template-columns: 1fr 1fr; gap: 2.2mm 4mm; margin: 5mm 0 0; padding: 4mm 0 0; border-top: 1px solid #ffffff35; list-style: none; }
+    .offer-list li { position: relative; padding-left: 5mm; color: #f0f3f7; font-size: 9pt; line-height: 1.4; }
+    .offer-list li::before { position: absolute; left: 0; color: var(--orange); content: "✓"; font-weight: 900; }
+    .contact-card { padding: 6mm 5mm; border: 1px solid var(--line); border-radius: 4mm; background: #f7f8fa; }
+    .contact-card h3 { font-size: 13pt; }
+    .contact-card .contact-lead { margin-top: 2mm; color: var(--muted); font-size: 9pt; line-height: 1.4; }
+    .contact-list { display: grid; gap: 4mm; margin-top: 7mm; }
+    .contact-item { display: flex; gap: 2.5mm; align-items: flex-start; color: var(--navy); font-size: 9.5pt; line-height: 1.4; overflow-wrap: anywhere; }
+    .contact-item .icon { width: 19px; height: 19px; color: var(--orange); }
+    .contact-item small { display: block; color: #8893a1; font-size: 9pt; font-weight: 700; letter-spacing: .02em; }
+    .contact-item a { color: inherit; text-decoration: none; }
+    .cta { margin-top: 6mm; padding: 4mm 5mm; border-left: 1mm solid var(--orange); background: #fff7ee; }
+    .cta strong { display: block; color: var(--navy); font-size: 11pt; }
+    .cta p { margin-top: 1mm; color: #56647a; font-size: 9pt; }
+    .closing-brand { display: flex; align-items: center; justify-content: space-between; gap: 5mm; margin-top: 7mm; padding: 4mm 0; border-top: 1px solid var(--line); }
+    .closing-brand img { width: 26mm; height: 26mm; object-fit: contain; }
+    .closing-brand p { color: var(--muted); font-size: 9pt; text-align: right; }
+
+    .solution-page .section-head { margin-bottom: 3.5mm; }
+    .solution-page .intro-panel { padding: 4mm 6mm; }
+    .solution-page .subheading { margin: 3.3mm 0 1mm; }
+    .solution-page .problem-card { min-height: 24mm; }
+    .solution-page .comparison td { padding-top: 2mm; padding-bottom: 2mm; font-size: 9.5pt; line-height: 1.35; }
+    .features-page .section-head { margin-bottom: 2mm; }
+    .features-page .feature-card { min-height: 24mm; padding: 3.2mm; }
+    .features-page .feature-grid { gap: 1.5mm; }
+    .features-page .feature-card p { font-size: 9pt; }
+    .features-page .subheading { margin: 4mm 0 1.5mm; }
+    .features-page .audience-card { min-height: 22mm; padding: 2.5mm; }
+    .features-page .audience-card small { font-size: 9pt; }
+    .features-page .benefits { gap: 2.5mm 7mm; padding: 5mm 4mm; }
+    .features-page .benefit { font-size: 9pt; }
+    .features-page .benefit-line { margin-top: 3mm; font-size: 15pt; }
+    .closing-page .section-head { margin-bottom: 6mm; }
+    .closing-page .workflow { margin-top: 5mm; margin-bottom: 8mm; }
+    .closing-page .step { min-height: 38mm; padding: 3mm 2.5mm; }
+    .closing-page .offer-card { padding: 8mm; }
+    .closing-page .offer-list { grid-template-columns: 1fr; gap: 3.5mm; }
+    .closing-page .contact-card { padding: 6mm 5mm; }
+    .closing-page .contact-list { gap: 5.5mm; margin-top: 7mm; }
+    .closing-page .contact-item { font-size: 10pt; }
+    .closing-page .cta { margin-top: 6mm; padding: 5mm 5mm; }
+    .closing-page .cta strong { font-size: 12pt; }
+    .closing-page .closing-brand { margin-top: 5mm; padding: 4mm 0; }
+    .closing-page .closing-brand img { width: 30mm; height: 30mm; }
+
+    @media screen and (max-width: 800px) {
+      body { padding: 0; background: #fff; }
+      .page { width: 100%; height: auto; min-height: 297mm; margin: 0 auto 12px; box-shadow: none; }
+      .page-inner { height: auto; min-height: 272mm; }
+    }
+
+    @page { size: A4 portrait; margin: 0; }
+    @media print {
+      html, body { width: 210mm; margin: 0; padding: 0; background: #fff; }
+      .page { width: 210mm; height: 297mm; margin: 0; box-shadow: none; page-break-after: always; break-after: page; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+      .page:last-child { page-break-after: auto; break-after: auto; }
+    }
+  </style>
+</head>
+<body>
+  <svg aria-hidden="true" width="0" height="0" style="position:absolute">
+    <symbol id="i-receipt" viewBox="0 0 24 24"><path d="M5 3h14v18l-3-2-4 2-4-2-3 2z"/><path d="M8 8h8M8 12h8M8 16h4"/></symbol>
+    <symbol id="i-box" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="M3 8v9l9 5 9-5V8M12 13v9"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+    <symbol id="i-truck" viewBox="0 0 24 24"><path d="M3 6h12v11H3zM15 10h4l3 4v3h-7"/><circle cx="7" cy="18" r="2"/><circle cx="18" cy="18" r="2"/></symbol>
+    <symbol id="i-printer" viewBox="0 0 24 24"><path d="M7 8V3h10v5M6 17H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v7H6zM18 11h.01"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 6-7"/><path d="M17 6h3v3"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="5" rx="1"/><rect x="13" y="10" width="8" height="11" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/></symbol>
+    <symbol id="i-database" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 21v-7m0-4V3m8 18v-9m0-4V3m8 18v-5m0-4V3M2 14h4m4-6h4m4 8h4"/></symbol>
+    <symbol id="i-building" viewBox="0 0 24 24"><path d="M3 21h18M5 21V5l7-3 7 3v16M9 9h1m4 0h1m-6 4h1m4 0h1m-5 8v-4h4v4"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-store" viewBox="0 0 24 24"><path d="M3 10v11h18V10M2 10l2-7h16l2 7"/><path d="M2 10a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0M9 21v-6h6v6"/></symbol>
+    <symbol id="i-utensils" viewBox="0 0 24 24"><path d="M7 3v7m-3-7v4a3 3 0 0 0 6 0V3m-3 7v11m10-18v18m0-18c3 2 3 7 0 9"/></symbol>
+    <symbol id="i-shirt" viewBox="0 0 24 24"><path d="m8 4 4 2 4-2 6 4-3 4-3-2v11H8V10l-3 2-3-4z"/></symbol>
+    <symbol id="i-tool" viewBox="0 0 24 24"><path d="M14 7 7 14m2 2-5 5-3-3 5-5m8-6a5 5 0 0 0 6 6l-4 4-6-6 4-4Z"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></symbol>
+    <symbol id="i-briefcase" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V4h8v3M3 12h18M10 12v2h4v-2"/></symbol>
+    <symbol id="i-phonecall" viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.4 19.4 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.9a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.2-1.3a2 2 0 0 1 2.1-.5c.9.3 1.9.6 2.9.7a2 2 0 0 1 1.8 2.1Z"/></symbol>
+    <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></symbol>
+  </svg>
+
+  <main>
+    <section class="page cover" aria-label="पृष्ठ १: मुखपृष्ठ">
+      <div class="page-inner">
+        <div class="brand-row">
+          <div class="company-mark-frame"><img class="company-mark" src="../assets/logo/code-fusion-logo-marathi.png" alt="Code Fusion Projects लोगो"></div>
+          <div class="brand-caption">आधुनिक व्यवसायांसाठी व्यवहार्य सॉफ्टवेअर</div>
+        </div>
+        <div class="cover-copy">
+          <div class="eyebrow">किरकोळ बिलिंग आणि व्यवसाय व्यवस्थापन</div>
+          <h1>ONCLICK<br><span>बिलिंग सॉफ्टवेअर</span></h1>
+          <p class="cover-tagline">बिलिंग सोपे करा. व्यवसाय सांभाळा. अधिक स्मार्टपणे प्रगती करा.</p>
+          <p class="cover-description">दैनंदिन बिलिंग सुलभ करण्यासाठी आणि व्यवसायाची माहिती सुव्यवस्थित ठेवण्यासाठी तयार केलेले सोपे सॉफ्टवेअर.</p>
+        </div>
+        <div class="cover-visual">
+          <div class="product-logo-frame">
+            <img src="../assets/icons/OnClick Billing App Logo (1).png" alt="OnClick उत्पादनाचा मूळ लोगो">
+          </div>
+          <div class="screen" aria-label="बिलिंग डॅशबोर्डचे उदाहरण">
+            <div class="screen-bar"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span class="screen-title">ONCLICK · व्यवसायाचा आढावा</span></div>
+            <div class="screen-body">
+              <div class="screen-nav"><b></b><i></i><i></i><i></i><i></i><i></i></div>
+              <div class="screen-content">
+                <div class="screen-greeting">व्यवसायाचा आढावा</div>
+                <div class="screen-sub">बिलिंग कामकाजाची झलक</div>
+                <div class="screen-metrics">
+                  <div class="metric"><small>विक्री</small><strong>सारांश पाहा</strong></div>
+                  <div class="metric"><small>बिलिंग</small><strong>अलीकडील बिले</strong></div>
+                  <div class="metric"><small>उत्पादने</small><strong>वस्तू सांभाळा</strong></div>
+                </div>
+                <div class="screen-lower">
+                  <div class="screen-panel"><b>विक्रीची नोंद</b><div class="bars"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+                  <div class="screen-panel"><b>अलीकडील बिले</b><div class="mini-table"><i></i><i></i><i></i><i></i></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="cover-bottom">
+          <div class="price-stamp"><strong>₹1,599/- फक्त</strong><span>एकदाच खरेदी</span></div>
+          <div class="cover-contact"><strong>Code Fusion Projects निर्मित</strong><br>www.codefusionprojects.in</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="page solution-page" aria-label="पृष्ठ २: परिचय आणि उपाय">
+      <div class="page-inner">
+        <header class="section-head">
+          <div><div class="eyebrow">तुमच्या व्यवसायासाठी अधिक सोपी कार्यपद्धती</div><h2>दैनंदिन व्यवसायाचे बिलिंग अधिक सोपे करा</h2></div>
+          <div class="page-no">०२ / ०४</div>
+        </header>
+        <div class="intro-panel">
+          <div>
+            <h3>OnClick ची ओळख</h3>
+            <p>OnClick हे Code Fusion Projects कडून विकसित केलेले डेस्कटॉप बिलिंग व व्यवसाय व्यवस्थापन सॉफ्टवेअर आहे. ग्राहकांची बिले तयार करा, उत्पादने व ग्राहकांची माहिती सुव्यवस्थित ठेवा आणि व्यवसाय अहवाल पाहा. किरकोळ दुकाने, उपाहारगृहे, कपड्यांची दुकाने आणि सेवा व्यवसायांसाठी उपयुक्त.</p>
+          </div>
+          <div class="intro-facts">
+            <div><svg class="icon"><use href="#i-database"/></svg> स्थानिक व्यवसाय नोंदी</div>
+            <div><svg class="icon"><use href="#i-receipt"/></svg> दैनंदिन डिजिटल बिलिंग</div>
+            <div><svg class="icon"><use href="#i-chart"/></svg> व्यवसाय अहवाल</div>
+          </div>
+        </div>
+        <div class="subheading"><h3>व्यवसायातील सहा रोजच्या अडचणी</h3><span>व्यस्त काउंटरवरील परिचित आव्हाने.</span></div>
+        <div class="problem-grid">
+          <article class="problem-card"><div class="problem-number">०१</div><div><h3>हाताने बिल लिहिण्यात वेळ जातो</h3><p>हाताने बिले लिहिल्याने दैनंदिन कामाचा वेग कमी होऊ शकतो.</p></div></article>
+          <article class="problem-card"><div class="problem-number">०२</div><div><h3>व्यवसायाच्या नोंदी विखुरतात</h3><p>वही आणि वेगवेगळ्या फाइलमधील माहिती सांभाळणे कठीण होते.</p></div></article>
+          <article class="problem-card"><div class="problem-number">०३</div><div><h3>हिशोबासाठी जास्त मेहनत लागते</h3><p>हाताने गणना केल्याने बिल तयार करण्याचे काम वाढू शकते.</p></div></article>
+          <article class="problem-card"><div class="problem-number">०४</div><div><h3>उत्पादनांची माहिती शोधणे कठीण</h3><p>योग्य वस्तू, किंमत किंवा प्रकार शोधण्यात वेळ जातो.</p></div></article>
+          <article class="problem-card"><div class="problem-number">०५</div><div><h3>विक्रीचा आढावा घेणे अवघड</h3><p>सुव्यवस्थित अहवालांशिवाय व्यवसायातील घडामोडी समजणे कठीण जाते.</p></div></article>
+          <article class="problem-card"><div class="problem-number">०६</div><div><h3>हाताने लिहिलेली बिले अनौपचारिक दिसतात</h3><p>ग्राहकांना खरेदीची स्पष्ट आणि व्यावसायिक नोंद मिळणे उपयुक्त ठरते.</p></div></article>
+        </div>
+        <div class="subheading"><h3>OnClick कशी मदत करते</h3><span>व्यावहारिक सुविधा — अवास्तव दावे नाहीत.</span></div>
+        <table class="comparison">
+          <thead><tr><th>व्यवसायातील अडचण</th><th>OnClick कशी मदत करते</th></tr></thead>
+          <tbody>
+            <tr><td><strong>हाताने बिलिंग करण्यात वेळ जातो</strong><br>प्रत्येक बिल हाताने लिहिल्याने काउंटरवरील काम मंदावते.</td><td>सोप्या डिजिटल बिलिंग प्रक्रियेचा वापर करा.</td></tr>
+            <tr><td><strong>नोंदी विखुरलेल्या राहतात</strong><br>माहिती वही आणि वेगवेगळ्या फाइलमध्ये असते.</td><td>ग्राहक, उत्पादन आणि बिलिंगची माहिती सुव्यवस्थित ठेवा.</td></tr>
+            <tr><td><strong>हिशोब करणे वेळखाऊ असते</strong><br>एकूण रक्कम तपासण्यासाठी अधिक मेहनत लागते.</td><td>बिलिंगच्या गणनेसाठी सॉफ्टवेअरची मदत घ्या.</td></tr>
+            <tr><td><strong>उत्पादने शोधणे कठीण जाते</strong><br>नावे आणि किंमती पटकन सापडत नाहीत.</td><td>उत्पादने आणि त्यांच्या श्रेणी एकाच ठिकाणी सांभाळा.</td></tr>
+            <tr><td><strong>विक्रीचा आढावा घेणे अवघड जाते</strong><br>व्यवसायातील हालचाली लगेच समजत नाहीत.</td><td>उपलब्ध अहवालांतून विक्रीची माहिती पाहा.</td></tr>
+            <tr><td><strong>हाताने लिहिलेली बिले अनौपचारिक दिसतात</strong><br>ग्राहकांना खरेदीची स्पष्ट नोंद हवी असते.</td><td>व्यावसायिक ग्राहक बिले तयार करून प्रिंट करा.</td></tr>
+          </tbody>
+        </table>
+        <div class="page-footer"><span>OnClick Billing Software · Code Fusion Projects निर्मित</span><span>०२</span></div>
+      </div>
+    </section>
+
+    <section class="page features-page" aria-label="पृष्ठ ३: सुविधा, व्यवसाय आणि फायदे">
+      <div class="page-inner">
+        <header class="section-head">
+          <div><div class="eyebrow">दैनंदिन कामासाठी उपयुक्त साधने</div><h2>दैनंदिन बिलिंगसाठी आवश्यक सर्व सुविधा</h2><p class="header-note">बिलिंग, उत्पादने, ग्राहक, खरेदी, अहवाल आणि स्थानिक नोंदींसाठी व्यावहारिक साधने.</p></div>
+          <div class="page-no">०३ / ०४</div>
+        </header>
+        <div class="feature-grid">
+          <article class="feature-card"><div class="feature-title"><svg class="icon"><use href="#i-receipt"/></svg><h3>सोपे बिलिंग व इनव्हॉइस</h3></div><p>सहज बिलिंग प्रक्रियेतून ग्राहकांची बिले तयार करा.</p></article>
+          <article class="feature-card"><div class="feature-title"><svg class="icon"><use href="#i-box"/></svg><h3>उत्पादने व सेवांचे व्यवस्थापन</h3></div><p>उत्पादने, सेवा, दर आणि श्रेणी सुव्यवस्थित ठेवा.</p></article>
+          <article class="feature-card"><div class="feature-title"><svg class="icon"><use href="#i-user"/></svg><h3>ग्राहक व्यवस्थापन</h3></div><p>ग्राहकांची संपर्क आणि बिलिंगसाठीची माहिती जतन करा.</p></article>
+          <article class="feature-card"><div class="feature-title"><svg class="icon"><use href="#i-truck"/></svg><h3>पुरवठादार व्यवस्थापन</h3></div><p>पुरवठादार आणि खरेदीसंबंधी माहिती सुव्यवस्थित ठेवा.</p></article>
+          <article class="feature-card"><div class="feature-title"><svg class="icon"><use href="#i-printer"/></svg><h3>इनव्हॉइस प्रिंटिंग</h3></div><p>ग्राहकांसाठी व्यावसायिक बिले तयार करून प्रिंट करा.</p></article>
+          <article class="feature-card"><div class="feature-title"><svg class="icon"><use href="#i-chart"/></svg><h3>विक्री अहवाल व विश्लेषण</h3></div><p>बिलिंग आणि व्यवसायाच्या कामगिरीची माहिती पाहा.</p></article>
+          <article class="feature-card"><div class="feature-title"><svg class="icon"><use href="#i-grid"/></svg><h3>व्यवसाय डॅशबोर्ड</h3></div><p>महत्त्वाची व्यवसाय माहिती एका ठिकाणी पाहा.</p></article>
+          <article class="feature-card"><div class="feature-title"><svg class="icon"><use href="#i-database"/></svg><h3>स्थानिक डेटाबेसमध्ये साठवण</h3></div><p>व्यवसायाची माहिती स्थानिक डेटाबेसमध्ये जतन होते.</p></article>
+          <article class="feature-card"><div class="feature-title"><svg class="icon"><use href="#i-shield"/></svg><h3>बॅकअप व पुनर्संचयित करणे</h3></div><p>नोंदींसाठी उपलब्ध बॅकअप व पुनर्संचयित पर्याय वापरा.</p></article>
+          <article class="feature-card"><div class="feature-title"><svg class="icon"><use href="#i-sliders"/></svg><h3>व्यवसायासाठीची सेटिंग्ज</h3></div><p>व्यवसाय तपशील आणि बिलाच्या पसंती सेट करा.</p></article>
+          <article class="feature-card"><div class="feature-title"><svg class="icon"><use href="#i-building"/></svg><h3>व्यवसाय प्रोफाइल</h3></div><p>बिलावर वापरले जाणारे व्यवसाय तपशील सांभाळा.</p></article>
+          <article class="feature-card"><div class="feature-title"><svg class="icon"><use href="#i-clock"/></svg><h3>बिलिंगचा इतिहास</h3></div><p>व्यवसायाच्या नोंदींसाठी जतन केलेली बिले पाहा.</p></article>
+        </div>
+        <div class="subheading"><h3>विविध प्रकारच्या व्यवसायांसाठी</h3></div>
+        <div class="audience">
+          <div class="audience-card"><svg class="icon"><use href="#i-store"/></svg><div><strong>किरकोळ व जनरल स्टोअर्स</strong><small>दैनंदिन बिले आणि उत्पादनांच्या नोंदी.</small></div></div>
+          <div class="audience-card"><svg class="icon"><use href="#i-utensils"/></svg><div><strong>उपाहारगृहे व हॉटेल्स</strong><small>सोपे बिलिंग आणि सुव्यवस्थित विक्री.</small></div></div>
+          <div class="audience-card"><svg class="icon"><use href="#i-shirt"/></svg><div><strong>कपडे व फॅशन स्टोअर्स</strong><small>कपड्यांची उत्पादने आणि दर सांभाळा.</small></div></div>
+          <div class="audience-card"><svg class="icon"><use href="#i-tool"/></svg><div><strong>हार्डवेअर व इलेक्ट्रिकल दुकाने</strong><small>वस्तूंची यादी आणि बिले एकत्र ठेवा.</small></div></div>
+          <div class="audience-card"><svg class="icon"><use href="#i-phone"/></svg><div><strong>मोबाइल व इलेक्ट्रॉनिक्स दुकाने</strong><small>उत्पादन विक्री आणि इनव्हॉइस सुव्यवस्थित करा.</small></div></div>
+          <div class="audience-card"><svg class="icon"><use href="#i-briefcase"/></svg><div><strong>सेवा-आधारित व्यवसाय</strong><small>ग्राहकांसाठी स्पष्ट बिले तयार करा.</small></div></div>
+          <div class="audience-card"><svg class="icon"><use href="#i-box"/></svg><div><strong>घाऊक व ट्रेडिंग व्यवसाय</strong><small>पुरवठादार, उत्पादने आणि बिलिंग सांभाळा.</small></div></div>
+          <div class="audience-card"><svg class="icon"><use href="#i-chart"/></svg><div><strong>लहान व वाढते व्यवसाय</strong><small>सोपे आणि परवडणारे बिलिंग सॉफ्टवेअर.</small></div></div>
+        </div>
+        <div class="subheading"><h3>प्रत्येक कामाच्या दिवशी उपयोगी फायदे</h3></div>
+        <div class="benefits">
+          <div class="benefit">नियमित बिलिंगसाठी लागणारा वेळ वाचवा</div><div class="benefit">हाताने गणना करण्याचे कष्ट कमी करा</div>
+          <div class="benefit">ग्राहकांच्या नोंदी सुव्यवस्थित ठेवा</div><div class="benefit">उत्पादने सहजपणे सांभाळा</div>
+          <div class="benefit">व्यावसायिक इनव्हॉइस तयार करा</div><div class="benefit">विक्रीची माहिती आणि अहवाल पाहा</div>
+          <div class="benefit">दैनंदिन कामकाज अधिक सुव्यवस्थित करा</div><div class="benefit">परवडणारी एकदाच खरेदी</div>
+        </div>
+        <p class="benefit-line">कमी हातकाम. <span>अधिक सुव्यवस्था.</span> सोपे बिलिंग.</p>
+        <div class="page-footer"><span>OnClick Billing Software · Code Fusion Projects निर्मित</span><span>०३</span></div>
+      </div>
+    </section>
+
+    <section class="page closing-page" aria-label="पृष्ठ ४: प्रक्रिया, किंमत आणि संपर्क">
+      <div class="page-inner">
+        <header class="section-head">
+          <div><div class="eyebrow">सुरुवात करण्याची सोपी पद्धत</div><h2>सेटअपपासून पहिल्या बिलापर्यंत</h2></div>
+          <div class="page-no">०४ / ०४</div>
+        </header>
+        <div class="workflow">
+          <article class="step"><div class="step-number">टप्पा ०१</div><h3>व्यवसाय सेटअप करा</h3><p>व्यवसायाची माहिती भरा आणि उपलब्ध सेटिंग्ज ठरवा.</p></article>
+          <article class="step"><div class="step-number">टप्पा ०२</div><h3>उत्पादने व सेवा जोडा</h3><p>वस्तू, श्रेणी आणि दर सुव्यवस्थित करा.</p></article>
+          <article class="step"><div class="step-number">टप्पा ०३</div><h3>ग्राहकांची माहिती ठेवा</h3><p>बिलिंगसाठी लागणारे तपशील नोंदवा.</p></article>
+          <article class="step"><div class="step-number">टप्पा ०४</div><h3>बिले तयार करा</h3><p>बिलिंग इंटरफेसमधून ग्राहकांचे इनव्हॉइस तयार करा.</p></article>
+          <article class="step"><div class="step-number">टप्पा ०५</div><h3>तपासा आणि प्रिंट करा</h3><p>बिले प्रिंट करा आणि उपलब्ध अहवाल पाहा.</p></article>
+        </div>
+        <div class="offer-layout">
+          <section class="offer-card" aria-label="OnClick ची किंमत आणि सुविधा">
+            <div class="eyebrow">एकदाच खरेदी · दैनंदिन बिलिंग</div>
+            <h3 style="margin-top:2mm">ONCLICK BILLING SOFTWARE</h3>
+            <div class="offer-price">₹1,599/-</div>
+            <div class="offer-once">फक्त · एकदाच खरेदी</div>
+            <p>दैनंदिन व्यवसायाचे काम अधिक सोपे आणि सुव्यवस्थित करण्यासाठी उपयुक्त बिलिंग सॉफ्टवेअर.</p>
+            <ul class="offer-list">
+              <li>डिजिटल बिलिंग आणि इनव्हॉइस</li>
+              <li>उत्पादने व ग्राहक व्यवस्थापन</li>
+              <li>पुरवठादारांची माहिती</li>
+              <li>इनव्हॉइस प्रिंटिंग</li>
+              <li>व्यवसाय अहवाल</li>
+              <li>स्थानिक डेटा साठवण</li>
+              <li>उपलब्ध बॅकअप पर्याय</li>
+            </ul>
+          </section>
+          <section class="contact-card" aria-label="Code Fusion Projects शी संपर्क">
+            <div class="eyebrow">विकसकाशी बोला</div>
+            <h3 style="margin-top:2mm">Code Fusion Projects</h3>
+            <p class="contact-lead">OnClick Billing Software आणि सुरुवातीबद्दल अधिक जाणून घ्या.</p>
+            <div class="contact-list">
+              <div class="contact-item"><svg class="icon"><use href="#i-user"/></svg><div><small>विकसक</small>Vaibhav Pawar</div></div>
+              <div class="contact-item"><svg class="icon"><use href="#i-phonecall"/></svg><div><small>फोन / WhatsApp</small><a href="tel:+918767316759">+91 87673 16759</a></div></div>
+              <div class="contact-item"><svg class="icon"><use href="#i-mail"/></svg><div><small>ईमेल</small><a href="mailto:codefusionprojects@gmail.com">codefusionprojects@gmail.com</a></div></div>
+              <div class="contact-item"><svg class="icon"><use href="#i-globe"/></svg><div><small>वेबसाइट</small><a href="https://www.codefusionprojects.in/">www.codefusionprojects.in</a></div></div>
+            </div>
+          </section>
+        </div>
+        <div class="cta"><strong>तुमच्या व्यवसायाचे बिलिंग सोपे करायचे आहे?</strong><p>OnClick Billing Software विषयी अधिक माहितीसाठी Code Fusion Projects शी संपर्क साधा.</p></div>
+        <div class="closing-brand">
+          <img src="../assets/logo/code-fusion-logo-marathi.png" alt="Code Fusion Projects लोगो">
+          <p><strong>OnClick Billing Software</strong><br>Code Fusion Projects निर्मित<br><em>आधुनिक व्यवसायांसाठी स्मार्ट उपाय.</em></p>
+        </div>
+        <div class="page-footer"><span>OnClick Billing Software · Code Fusion Projects निर्मित</span><span>०४</span></div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

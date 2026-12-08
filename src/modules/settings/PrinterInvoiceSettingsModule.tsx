@@ -7,7 +7,7 @@ import { Button, Card, Field, PageHeader, inputClass } from '../../components/Ui
 import type { DocumentTemplateConfig, DocumentTemplateRecord, PaperSize } from '@shared/types';
 
 export function PrinterInvoiceSettingsModule() {
-  const { activeBusiness, customLogoDataUri, defaultLogoDataUri, refreshTick, notify } = useApp();
+  const { activeBusiness, customLogoDataUri, defaultLogoDataUri, refreshTick, reloadBootstrap, notify } = useApp();
   const [templates, setTemplates] = useState<DocumentTemplateRecord[]>([]);
   const [previewSale, setPreviewSale] = useState<PrintableSaleData | null>(null);
   const [printers, setPrinters] = useState<Array<{ name: string; displayName: string; isDefault: boolean }>>([]);
@@ -81,6 +81,7 @@ export function PrinterInvoiceSettingsModule() {
         config: cfg,
         isDefault,
       });
+      await reloadBootstrap();
       await loadAll();
       selectTemplate(saved);
       notify('success', 'Template Saved', `${saved.name} saved.`);
@@ -114,7 +115,7 @@ export function PrinterInvoiceSettingsModule() {
     <div className="flex flex-col gap-4">
       <PageHeader
         title="Printer & Invoice Format Settings"
-        subtitle="Configure GST-aware invoice layouts, A4/thermal formats, orientation, and real-invoice previews"
+        subtitle="Configure GST-aware layouts, paper size, and orientation. The default cash-bill layout is used for all printable documents."
         actions={
           <>
             <Button variant="secondary" size="sm" onClick={handleNewTemplate}>

@@ -3,7 +3,7 @@ import { Download, FileSpreadsheet, Printer } from 'lucide-react';
 import { api } from '../../services/api';
 import { useApp } from '../../stores/AppContext';
 import { formatCurrency, formatDateTimeIST, formatQuantity, fromMilliUnits, fromPaise } from '@shared/calculations';
-import { buildGenericDocumentHtml } from '../../utils/printTemplates';
+import { buildGenericDocumentHtml, getPrintPageOptions } from '../../utils/printTemplates';
 import { Button, Card, DataTable, Field, PageHeader, type TableColumn, inputClass } from '../../components/UiPrimitives';
 
 interface ReportSpec {
@@ -45,7 +45,7 @@ const REPORT_CATALOG: ReportSpec[] = [
 ];
 
 export function ReportsModule() {
-  const { activeBusiness, customLogoDataUri, defaultLogoDataUri, dateFrom, dateTo, refreshTick, notify } = useApp();
+  const { activeBusiness, defaultPrintableTemplate, customLogoDataUri, defaultLogoDataUri, dateFrom, dateTo, refreshTick, notify } = useApp();
   const [reportId, setReportId] = useState<string>('financial_profit_estimate');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -115,6 +115,7 @@ export function ReportsModule() {
       docDate: `${dateFrom} to ${dateTo}`,
       business: activeBusiness,
       logoDataUri: customLogoDataUri || defaultLogoDataUri,
+      template: defaultPrintableTemplate,
       headers: columns.map((c) => c.header),
       rows: rows.map((r) => keys.map((k) => formatCell(k, r[k]))),
       notes:
@@ -161,14 +162,14 @@ export function ReportsModule() {
               onClick={async () => {
                 const res = await api.exportPdf(buildReportHtml(), {
                   suggestedFilename: `${reportId}-${dateFrom}-to-${dateTo}.pdf`,
-                  paperSize: 'A4',
+                  ...getPrintPageOptions(defaultPrintableTemplate),
                 });
                 if (res.filePath) notify('success', 'PDF Exported', res.filePath);
               }}
             >
               <Download className="w-3.5 h-3.5" aria-hidden="true" /> PDF
             </Button>
-            <Button size="sm" disabled={rows.length === 0} onClick={() => api.printDocument(buildReportHtml(), { paperSize: 'A4' })}>
+            <Button size="sm" disabled={rows.length === 0} onClick={() => api.printDocument(buildReportHtml(), getPrintPageOptions(defaultPrintableTemplate))}>
               <Printer className="w-3.5 h-3.5" aria-hidden="true" /> Print
             </Button>
           </>

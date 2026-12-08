@@ -12,7 +12,7 @@ import {
   toMilliUnits,
   toPaise,
 } from '@shared/calculations';
-import { buildGenericDocumentHtml } from '../../utils/printTemplates';
+import { buildGenericDocumentHtml, getPrintPageOptions } from '../../utils/printTemplates';
 import {
   Button,
   DataTable,
@@ -26,7 +26,7 @@ import {
 import type { CustomerRecord, ProductRecord } from '@shared/types';
 
 export function QuotationsModule() {
-  const { activeBusiness, customLogoDataUri, defaultLogoDataUri, dateFrom, dateTo, setDateRange, navigate, refreshTick, notify } = useApp();
+  const { activeBusiness, defaultPrintableTemplate, customLogoDataUri, defaultLogoDataUri, dateFrom, dateTo, setDateRange, navigate, refreshTick, notify } = useApp();
   const [quotes, setQuotes] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [createOpen, setCreateOpen] = useState(false);
@@ -243,6 +243,7 @@ export function QuotationsModule() {
       ],
       business: activeBusiness,
       logoDataUri: customLogoDataUri || defaultLogoDataUri,
+      template: defaultPrintableTemplate,
       headers: ['Product', 'Qty', 'Unit', 'Rate', 'Amount'],
       columnAlignments: ['left', 'center', 'center', 'right', 'right'],
       rowDescriptions: q.items.map((it: any) => it.description || ''),
@@ -280,7 +281,7 @@ export function QuotationsModule() {
   const printQuote = async (quoteId: number) => {
     try {
       const { html } = await buildQuoteHtml(quoteId);
-      await api.printDocument(html, { paperSize: 'A4' });
+      await api.printDocument(html, getPrintPageOptions(defaultPrintableTemplate));
     } catch (err) {
       notify('error', 'Print Failed', err instanceof Error ? err.message : 'Unable to print quotation.');
     }
@@ -289,7 +290,10 @@ export function QuotationsModule() {
   const downloadQuote = async (quoteId: number) => {
     try {
       const { html, number } = await buildQuoteHtml(quoteId);
-      const res = await api.exportPdf(html, { suggestedFilename: `${number}.pdf`, paperSize: 'A4' });
+      const res = await api.exportPdf(html, {
+        suggestedFilename: `${number}.pdf`,
+        ...getPrintPageOptions(defaultPrintableTemplate),
+      });
       if (res.filePath) notify('success', 'PDF Saved', res.filePath);
     } catch (err) {
       notify('error', 'PDF Export Failed', err instanceof Error ? err.message : 'Unable to export quotation.');
@@ -564,7 +568,7 @@ export function QuotationsModule() {
                 variant="secondary"
                 onClick={async () => {
                   try {
-                    await api.printDocument(previewDocument.html, { paperSize: 'A4' });
+                    await api.printDocument(previewDocument.html, getPrintPageOptions(defaultPrintableTemplate));
                   } catch (err) {
                     notify('error', 'Print Failed', err instanceof Error ? err.message : 'Unable to print quotation.');
                   }
@@ -577,7 +581,7 @@ export function QuotationsModule() {
                   try {
                     const res = await api.exportPdf(previewDocument.html, {
                       suggestedFilename: `${previewDocument.number}.pdf`,
-                      paperSize: 'A4',
+                      ...getPrintPageOptions(defaultPrintableTemplate),
                     });
                     if (res.filePath) notify('success', 'PDF Saved', res.filePath);
                   } catch (err) {
