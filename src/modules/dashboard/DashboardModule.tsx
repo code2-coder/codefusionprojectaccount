@@ -3,12 +3,31 @@ import { api } from '../../services/api';
 import { useApp } from '../../stores/AppContext';
 import { formatCurrency, formatQuantity } from '@shared/calculations';
 import {
+  Package,
+  Receipt,
+  ShoppingBag,
+  ShoppingCart,
+  Truck,
+  UserCheck,
+  type LucideIcon,
+} from 'lucide-react';
+import type { NavModuleId } from '../../stores/AppContext';
+import {
   Button,
   KpiCard,
   PageHeader,
   SimpleBarChart,
   SimpleHorizontalList,
 } from '../../components/UiPrimitives';
+
+const QUICK_SHORTCUTS: Array<{ label: string; module: NavModuleId; icon: LucideIcon; hint?: string }> = [
+  { label: 'Sales / Billing', module: 'billing', icon: ShoppingCart, hint: 'F2' },
+  { label: 'Sales Register', module: 'sales-register', icon: Receipt },
+  { label: 'Purchase', module: 'purchase', icon: ShoppingBag },
+  { label: 'Products', module: 'products', icon: Package, hint: 'Ctrl + Shift + 4' },
+  { label: 'Customers', module: 'customers', icon: UserCheck, hint: 'Ctrl + Shift + 1' },
+  { label: 'Suppliers', module: 'suppliers', icon: Truck },
+];
 
 interface DashboardData {
   cards: {
@@ -95,6 +114,28 @@ export function DashboardModule() {
           </>
         }
       />
+
+      <section aria-label="Shop owner quick shortcuts">
+        <h2 className="text-xs font-semibold uppercase tracking-wider text-[#6B7280] m-0 mb-2.5">
+          Quick Shortcuts
+        </h2>
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+          {QUICK_SHORTCUTS.map(({ label, module, icon: Icon, hint }) => (
+            <button
+              key={module}
+              type="button"
+              onClick={() => navigate(module)}
+              className="cfp-card bg-[#FFFFFF] border border-[#E5E7EB] rounded-lg p-3 flex flex-col items-start gap-2 text-start hover:border-[#111111] transition-colors cursor-pointer"
+            >
+              <Icon className="w-4 h-4 text-[#6B7280]" aria-hidden="true" />
+              <span className="text-xs font-semibold text-[#111111]">{label}</span>
+              {hint && (
+                <kbd className="text-[10px] font-mono text-[#6B7280]">{hint}</kbd>
+              )}
+            </button>
+          ))}
+        </div>
+      </section>
 
       {loading && !data ? (
         <div className="p-10 text-center text-sm text-[#6B7280] border border-[#E5E7EB] rounded-lg">
